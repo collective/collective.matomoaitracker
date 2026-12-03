@@ -9,6 +9,11 @@
   ],
   "python.testing.unittestEnabled": false,
   "python.testing.pytestEnabled": true,
+  "yaml.customTags": [
+    "!reset scalar",
+    "!override sequence",
+    "!override mapping"
+  ],
   "[markdown]": {
     "editor.formatOnSave": false
   },

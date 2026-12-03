@@ -1,22 +1,24 @@
 """Fixtures for testing AI bot tracking end to end against the Docker stack.
 
-    Varnish -> varnishncsa -> ai-bots.log -> shipper -> Plone -> fake Matomo
+    Varnish -> varnishncsa -> ai-bots.log -> shipper -> Plone -> Matomo
 
 Run with `make stack-test`, which starts nothing: start the stack first with
-`make stack-start`.  Requests go through Varnish, and the tracking requests
-are checked in the fake Matomo (matomo-fake/), which records what it gets.
-Every test request carries a unique marker in its URL, so tracking requests
-can be matched to it.
+`make stack-start`.  Requests go through Varnish, and what was tracked is
+checked in the fake Matomo (matomo-fake/), which records what it gets, or in
+a real Matomo (`make stack-start stack-test MATOMO_VERSION=<X.Y>`), see
+matomo.py.  Every test request carries a unique marker in its URL, so what
+was tracked can be matched to it.
 """
 
 from .helpers import compose
-from .helpers import FAKE_MATOMO
 from .helpers import MODERATE_SMAXAGE
 from .helpers import new_marker
 from .helpers import OPERATION_MAPPING
 from .helpers import published_port
 from .helpers import SMAXAGE
 from .helpers import Stack
+from .matomo import FAKE_MATOMO
+from .matomo import matomo_for
 from dataclasses import dataclass
 
 import pytest
@@ -27,18 +29,18 @@ def stack():
     ports = (
         published_port("varnish", 80),
         published_port("plone", 8080),
-        published_port("matomo", 8000),
+        # The fake Matomo, or a real one (docker-compose.matomo.yml).
+        published_port("matomo", 8000) or published_port("matomo", 80),
     )
     if not all(ports):
-        pytest.exit("The stack is not running, start it first: make stack-start", 1)
-    matomo = compose("exec", "-T", "plone", "printenv", "MATOMO_BASE_URL", check=False)
-    if matomo != FAKE_MATOMO:
         pytest.exit(
-            f"Plone tracks in {matomo or '?'}, the tests need the fake Matomo. "
-            f"Remove MATOMO_BASE_URL from .env, or run: "
-            f"MATOMO_BASE_URL={FAKE_MATOMO} make stack-start",
+            "The stack is not running, start it first: make stack-start, "
+            "with the same MATOMO_VERSION as make stack-test",
             1,
         )
+    base_url = compose(
+        "exec", "-T", "plone", "printenv", "MATOMO_BASE_URL", check=False
+    )
     settings = {
         name: compose("exec", "-T", "plone", "printenv", name, check=False)
         for name in (
@@ -51,7 +53,22 @@ def stack():
     }
     if not all(settings.values()):
         pytest.exit(f"The tests need all these settings of Plone: {settings}", 1)
-    stack = Stack(*ports, settings)
+    try:
+        matomo = matomo_for(base_url, ports[2], settings)
+    except (ValueError, AssertionError) as error:
+        pytest.exit(
+            f"Matomo is not set up ({error}), run make stack-start "
+            "with the same MATOMO_VERSION",
+            1,
+        )
+    if matomo is None:
+        pytest.exit(
+            f"Plone tracks in {base_url or '?'}, the tests need the Matomo of "
+            f"the stack. Remove MATOMO_BASE_URL from .env, or run: "
+            f"MATOMO_BASE_URL={FAKE_MATOMO} make stack-start",
+            1,
+        )
+    stack = Stack(ports[0], ports[1], matomo, settings)
     status = stack.get(new_marker()).status
     if status != 200:
         pytest.exit(f"Varnish answered {status}, is Plone still starting?", 1)

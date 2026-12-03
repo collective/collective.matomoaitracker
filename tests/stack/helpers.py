@@ -17,7 +17,6 @@ import uuid
 
 
 ROOT = Path(__file__).parents[2]
-FAKE_MATOMO = "http://matomo:8000"
 # Seconds to wait for tracking requests to arrive in Matomo.
 DELIVERY_TIMEOUT = 30
 # Seconds Varnish may cache pages with the moderateCaching policy.
@@ -84,14 +83,15 @@ def new_marker():
 
 
 class Stack:
-    def __init__(self, varnish_port, plone_port, matomo_port, settings):
+    def __init__(self, varnish_port, plone_port, matomo, settings):
         # Matomo settings of Plone, from its environment: MATOMO_SITE_ID,
         # MATOMO_BOT_SITE_ID and MATOMO_DIMENSION_CATEGORY, _CACHE and _BOT.
         self.settings = settings
         self.varnish_port = varnish_port
         self.varnish_url = f"http://localhost:{varnish_port}"
         self.plone_site_url = f"http://localhost:{plone_port}/Plone"
-        self.matomo_url = f"http://localhost:{matomo_port}"
+        # The fake or a real Matomo, see matomo.py.
+        self.matomo = matomo
         self.admin = os.environ.get("PLONE_ADMIN", "admin:admin")
 
     def get(self, marker, path="/", user_agent=BROWSER, headers=None):
@@ -103,9 +103,8 @@ class Stack:
         )
 
     def tracked(self, marker):
-        """The tracking requests Matomo received for a marker."""
-        requests = json.loads(fetch(f"{self.matomo_url}/_requests").body)
-        return [request for request in requests if marker in request.get("url", "")]
+        """What Matomo tracked for a marker, as records, see matomo.py."""
+        return self.matomo.tracked(marker)
 
     def wait_tracked(self, marker, count, timeout=DELIVERY_TIMEOUT):
         """Wait until `count` tracking requests arrived for a marker."""
@@ -113,7 +112,7 @@ class Stack:
         while True:
             try:
                 tracked = self.tracked(marker)
-            except OSError:
+            except (OSError, ValueError):
                 # Matomo is (re)starting.
                 tracked = []
             if len(tracked) >= count or time.monotonic() > deadline:
@@ -131,21 +130,19 @@ class Stack:
         )
 
     def summary(self, tracked):
-        """Tracking requests as sorted (idsite, mode, category, cache) tuples.
+        """Tracked records as sorted (idsite, mode, category, cache) tuples.
 
         mode is "chatbot" for Matomo's AI Chatbots report (recMode=1), and
         "visit" for the AI bots site (bots=1).
         """
-        category = f"dimension{self.settings['MATOMO_DIMENSION_CATEGORY']}"
-        cache = f"dimension{self.settings['MATOMO_DIMENSION_CACHE']}"
         return sorted(
             (
-                int(request["idsite"]),
-                "chatbot" if request.get("recMode") == "1" else "visit",
-                request.get(category) if request.get("bots") == "1" else None,
-                request.get(cache) if request.get("bots") == "1" else None,
+                record["idsite"],
+                record["mode"],
+                record.get("category"),
+                record.get("cache"),
             )
-            for request in tracked
+            for record in tracked
         )
 
     def expected(self, category, cache="miss"):
@@ -155,10 +152,6 @@ class Stack:
             chatbot = (int(self.settings["MATOMO_SITE_ID"]), "chatbot", None, None)
             return sorted([chatbot, visit])
         return [visit]
-
-    def bot_name(self, request):
-        """The bot name dimension of a tracking request."""
-        return request.get(f"dimension{self.settings['MATOMO_DIMENSION_BOT']}")
 
     def registry_get(self, name):
         response = fetch(

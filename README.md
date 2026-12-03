@@ -150,6 +150,32 @@ The tests run with Plone's caching policy, and again with pages cached in Varnis
 REST API as `admin:admin` for that, set `PLONE_ADMIN=user:password` for other
 credentials.
 
+#### With a real Matomo
+
+The fake Matomo shows what Plone sends, a real Matomo shows what it stores. With
+`MATOMO_VERSION` the stack runs the official Matomo image of that version with
+MariaDB instead of the fake Matomo (`docker-compose.matomo.yml`):
+
+```shell
+make stack-start stack-test MATOMO_VERSION=6.0
+```
+
+`make stack-start` then installs Matomo with its web installer, creates the AI bots
+site with its custom dimensions and a Matomo user `plone` with Write access, and saves
+that user's token in Plone (`scripts/setup_matomo.py`). Like a new installation, Matomo
+6 blocks visits from cloud networks: the setup loads the cloud IP ranges as Matomo's
+daily task does. Log in to Matomo on http://localhost:8004 as `admin` with the password
+`matomo-admin`.
+
+The tests check the AI Chatbots requests in Matomo's database and the visits of the AI
+bots site through its Live API. `tests/stack/test_matomo.py` also shows how Matomo's
+settings and tokens affect the tracking: visits from cloud networks, and tokens without
+Write access.
+
+Pass the same `MATOMO_VERSION` to every `make stack-*` target. The official image does
+not update the Matomo files in its volume: before using another version, remove the
+data with `make stack-remove-data`, with the `MATOMO_VERSION` the stack runs.
+
 Other targets: `make stack-logs`, `make stack-stop` and `make stack-remove-data`.
 
 
