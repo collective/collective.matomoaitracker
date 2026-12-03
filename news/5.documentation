@@ -1,1 +1,0 @@
-plone-varnish 1.2.0 and later ships `matomoaitracker.vcl`: sites with plone-varnish include it without a copy of their own.

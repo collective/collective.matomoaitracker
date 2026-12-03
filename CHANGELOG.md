@@ -9,6 +9,18 @@
 
 <!-- towncrier release notes start -->
 
+## 1.0.0 (2026-12-03)
+
+
+### Feature
+
+- The add-on is licensed under MIT instead of GPL-2.0-only. [#5](https://github.com/collective/collective.matomoaitracker/issues/5)
+
+
+### Documentation
+
+- plone-varnish 1.2.0 and later ships `matomoaitracker.vcl`: sites with plone-varnish include it without a copy of their own. [#5](https://github.com/collective/collective.matomoaitracker/issues/5)
+
 ## 1.0.0a2 (2026-12-03)
 
 
