@@ -135,6 +135,12 @@ sub vcl_backend_fetch {
 calls Plone directly. Use the file of the same release as the add-on: its bot lists
 match the add-on's.
 
+With [plone-varnish](https://github.com/zestsoftware/plone-varnish) you need no copy:
+since 1.2.0 its image has the file as `/etc/varnish/matomoaitracker.vcl`, unchanged, and
+names the release it comes from in the label `io.github.collective.matomoaitracker.version`.
+Use the plone-varnish release with this add-on's release in that label, see its
+changelog.
+
 ## Docker images 🐳
 
 Each release publishes the varnishncsa and shipper images, so a project only adds two

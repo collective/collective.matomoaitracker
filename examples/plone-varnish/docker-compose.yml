@@ -56,7 +56,9 @@ services:
     image: ghcr.io/zestsoftware/plone-varnish:1.1
     volumes:
       - ./default.vcl:/etc/varnish/default.vcl:ro
-      # The add-on's VCL, of the same release as the add-on.
+      # The add-on's VCL of this checkout.  In a project leave this out: plone-varnish
+      # 1.2.0 and later has it, use the release with the add-on's release in its label
+      # io.github.collective.matomoaitracker.version.
       - ../../varnish/matomoaitracker.vcl:/etc/varnish/matomoaitracker.vcl:ro
       # Shared memory log, read by varnishncsa.
       - varnish-workdir:/var/lib/varnish/varnishd
