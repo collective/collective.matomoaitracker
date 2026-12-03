@@ -9,8 +9,10 @@ from urllib.request import HTTPRedirectHandler
 from urllib.request import Request
 
 import base64
+import html
 import json
 import os
+import re
 import subprocess
 import time
 import uuid
@@ -152,6 +154,28 @@ class Stack:
             chatbot = (int(self.settings["MATOMO_SITE_ID"]), "chatbot", None, None)
             return sorted([chatbot, visit])
         return [visit]
+
+    def check_connection(self):
+        """Click Test connection in the control panel, return its messages.
+
+        Messages are (level, text) tuples, level is info, warning or error.
+        """
+        response = fetch(
+            f"{self.plone_site_url}/@@matomo-ai-controlpanel",
+            method="POST",
+            data=b"form.buttons.test_connection=Test+connection",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            auth=self.admin,
+        )
+        assert response.status == 200, f"Test connection: {response.status}"
+        return [
+            (level, " ".join(html.unescape(text).split()))
+            for level, text in re.findall(
+                r"statusmessage-(info|warning|error) .*?</strong>(.*?)</div>",
+                response.body,
+                re.DOTALL,
+            )
+        ]
 
     def registry_get(self, name):
         response = fetch(

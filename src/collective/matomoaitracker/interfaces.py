@@ -88,10 +88,11 @@ class IMatomoAITrackingControlPanel(Interface):  # pyright: ignore[reportGeneral
     matomo_token_auth = schema.Password(
         title=_("Matomo token"),
         description=_(
-            "An auth token of a Matomo user with write access to the sites, "
-            "created in Matomo under Personal, Security. Matomo needs it for "
-            "the time and client IP of the requests. The stored token is not "
-            "shown: leave the field empty to keep it."
+            "An auth token of a Matomo user with Write access to the sites, "
+            "created in Matomo under Personal, Security, with Write or Inherit "
+            "access. Matomo needs it for the time and client IP of the "
+            "requests. The stored token is not shown: leave the field empty "
+            "to keep it."
         ),
         default="",
         required=False,

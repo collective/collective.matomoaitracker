@@ -72,10 +72,8 @@ class MatomoAITrackingControlPanelForm(RegistryEditForm):
         if settings is None:
             api.portal.show_message(problem, self.request, type="error")
             return
-        for ok, message in check_connection(settings):
-            api.portal.show_message(
-                message, self.request, type="info" if ok else "error"
-            )
+        for level, message in check_connection(settings):
+            api.portal.show_message(message, self.request, type=level)
 
     @button.buttonAndHandler(
         _("Remove token"),

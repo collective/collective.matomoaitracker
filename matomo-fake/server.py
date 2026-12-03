@@ -3,8 +3,8 @@
 POST /matomo.php       Matomo bulk tracking request, recorded when token_auth
                        matches FAKE_MATOMO_TOKEN_AUTH.
 POST /index.php        The reporting API methods the control panel's "Test
-                       connection" calls: sites 1 and 2, custom dimensions 1
-                       to 3 of site 2.
+                       connection" calls: the version "fake", sites 1 and 2,
+                       custom dimensions 1 to 3 of site 2.
 GET /_requests         The recorded tracking requests, as JSON.
 DELETE /_requests      Forget the recorded tracking requests.
 """
@@ -65,6 +65,8 @@ class Handler(BaseHTTPRequestHandler):
         params = dict(parse_qsl(body))
         if params.get("token_auth") != TOKEN_AUTH:
             return {"result": "error", "message": "You must be logged in"}
+        if params.get("method") == "API.getMatomoVersion":
+            return {"value": "fake"}
         site_id = params.get("idSite")
         if site_id not in ("1", "2"):
             return {"result": "error", "message": f"The site id {site_id} is invalid"}

@@ -34,9 +34,13 @@ cache, without slowing them down:
 - Plone forwards them to Matomo's bulk tracking API, with the original time of the
   request. Requests for the resources of pages, like images, styles and scripts, are
   skipped, and documents like PDFs are tracked as downloads:
-  - `user` requests go to Matomo's **AI Chatbots** report (Matomo 5.8 or later).
+  - `user` requests go to Matomo's **AI Chatbots** report.
   - Optionally all AI bot requests go to a separate Matomo site as visits, with the
     bot category, bot name and the Varnish cache status (hit, miss, pass) as custom dimensions.
+    Matomo 6 blocks crawler visits from cloud networks by default, see
+    [Matomo's tracking spam prevention](src/collective/matomoaitracker/README.md#matomos-tracking-spam-prevention).
+
+Works with Matomo 5.8 or later, tested with Matomo 5.14 and 6.0.
 
 The control panel "Matomo AI Chatbot Tracking" has the Matomo settings. See
 [the add-on's README](src/collective/matomoaitracker/README.md) for setting up

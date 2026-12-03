@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-12-03 10:38+0000\n"
+"POT-Creation-Date: 2026-12-03 15:37+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI +ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -31,7 +31,7 @@ msgid "AI training crawlers"
 msgstr ""
 
 #: collective/matomoaitracker/interfaces.py:90
-msgid "An auth token of a Matomo user with write access to the sites, created in Matomo under Personal, Security. Matomo needs it for the time and client IP of the requests. The stored token is not shown: leave the field empty to keep it."
+msgid "An auth token of a Matomo user with Write access to the sites, created in Matomo under Personal, Security, with Write or Inherit access. Matomo needs it for the time and client IP of the requests. The stored token is not shown: leave the field empty to keep it."
 msgstr ""
 
 #: collective/matomoaitracker/browser/templates/tracking_status.pt:40
@@ -42,23 +42,23 @@ msgstr ""
 msgid "Batches of AI bot requests this Zope instance received from the shipper since it started, at ${started}."
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:143
+#: collective/matomoaitracker/interfaces.py:144
 msgid "Bot category dimension ID"
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:163
+#: collective/matomoaitracker/interfaces.py:164
 msgid "Bot name dimension ID"
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:153
+#: collective/matomoaitracker/interfaces.py:154
 msgid "Cache status dimension ID"
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:129
+#: collective/matomoaitracker/interfaces.py:130
 msgid "Categories tracked in the AI bots site"
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:173
+#: collective/matomoaitracker/interfaces.py:174
 msgid "Excluded URLs"
 msgstr ""
 
@@ -70,11 +70,11 @@ msgstr ""
 msgid "Last batch"
 msgstr ""
 
-#: collective/matomoaitracker/browser/templates/tracking_status.pt:65
+#: collective/matomoaitracker/browser/templates/tracking_status.pt:72
 msgid "Last error"
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:101
+#: collective/matomoaitracker/interfaces.py:102
 msgid "Matomo AI bots Site ID"
 msgstr ""
 
@@ -110,23 +110,23 @@ msgstr ""
 msgid "None yet: is the shipper running?"
 msgstr ""
 
-#: collective/matomoaitracker/browser/templates/tracking_status.pt:58
+#: collective/matomoaitracker/browser/templates/tracking_status.pt:65
 msgid "Not tracked"
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:102
+#: collective/matomoaitracker/interfaces.py:103
 msgid "Optional ID of a separate Matomo site in which every AI bot request, including search and training crawlers, is tracked. Matomo's AI Assistants reports leave crawlers out, this site shows how many requests they make, when, and how they load the server. Create a new site for it in Matomo: crawler requests count as visits, and in the Matomo site they would mix with the visits of people. Leave empty to only track AI assistants."
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:154
+#: collective/matomoaitracker/interfaces.py:155
 msgid "Optional ID of the custom dimension in the AI bots site that receives how Varnish handled the request: hit, miss or pass."
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:144
+#: collective/matomoaitracker/interfaces.py:145
 msgid "Optional ID of the custom dimension in the AI bots site that receives the bot category: user, search or training."
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:164
+#: collective/matomoaitracker/interfaces.py:165
 msgid "Optional ID of the custom dimension in the AI bots site that receives the name of the bot, like GPTBot or ClaudeBot."
 msgstr ""
 
@@ -138,11 +138,11 @@ msgstr ""
 msgid "Rejected by Matomo"
 msgstr ""
 
-#: collective/matomoaitracker/browser/controlpanel.py:81
+#: collective/matomoaitracker/browser/controlpanel.py:79
 msgid "Remove token"
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:174
+#: collective/matomoaitracker/interfaces.py:175
 msgid "Requests for URL paths matching one of these regular expressions are not tracked, like images, styles and scripts of pages. One expression per line, matched case-insensitively against the path."
 msgstr ""
 
@@ -158,7 +158,7 @@ msgstr ""
 msgid "Test connection"
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:120
+#: collective/matomoaitracker/interfaces.py:121
 msgid "The AI bots site must be another site than the Matomo site: crawler requests count as visits, and would mix with the visits of people. Create a new site for them in Matomo, or leave the AI bots Site ID empty."
 msgstr ""
 
@@ -166,7 +166,7 @@ msgstr ""
 msgid "The ID of the site in Matomo. AI assistants fetching pages for a user are tracked in its AI Chatbots report."
 msgstr ""
 
-#: collective/matomoaitracker/browser/controlpanel.py:87
+#: collective/matomoaitracker/browser/controlpanel.py:85
 msgid "The Matomo token is removed."
 msgstr ""
 
@@ -194,6 +194,10 @@ msgstr ""
 msgid "When switched off, AI bot requests are dropped instead of sent to Matomo. They are not tracked later when switching it on again."
 msgstr ""
 
-#: collective/matomoaitracker/interfaces.py:130
+#: collective/matomoaitracker/interfaces.py:131
 msgid "Which AI bots are tracked in the AI bots site. AI assistants are always tracked in the AI Chatbots report of the Matomo site."
+msgstr ""
+
+#: collective/matomoaitracker/browser/templates/tracking_status.pt:57
+msgid "Without Write access, the token cannot track the time and client IP of requests: check it with Test connection."
 msgstr ""

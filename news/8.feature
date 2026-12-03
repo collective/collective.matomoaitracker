@@ -1,0 +1,1 @@
+Test connection checks that the token can track the time and client IP of the requests, and whether Matomo's tracking spam prevention blocks AI crawlers: Matomo 6 blocks cloud networks by default. It shows the Matomo version, and warnings next to errors.

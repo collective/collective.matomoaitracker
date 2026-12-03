@@ -362,6 +362,12 @@ class MatomoAIChatbotTrackingView(BrowserView):
             )
         except requests.RequestException as error:
             raise MatomoError(error) from error
+        if response.status_code in (401, 403):
+            # With bulk_requests_require_authentication in Matomo's config.
+            raise MatomoError(
+                f"HTTP {response.status_code}: Matomo refused the token, "
+                "check it with Test connection"
+            )
         if response.status_code != 200:
             raise MatomoError(f"HTTP {response.status_code}")
         try:
@@ -372,9 +378,13 @@ class MatomoAIChatbotTrackingView(BrowserView):
             raise MatomoError(f"Unexpected response: {response.text[:200]!r}")
         rejected = result.get("invalid", 0)
         if rejected:
+            # Matomo 6 leaves out invalid_indices.
+            indices = result.get("invalid_indices")
             logger.warning(
-                "Matomo rejected %s tracking request(s): %s",
+                "Matomo rejected %s tracking request(s)%s. Without Write "
+                "access, the token cannot track the time and client IP of "
+                "requests: check it with Test connection.",
                 rejected,
-                result.get("invalid_indices"),
+                f": {indices}" if indices else "",
             )
         return rejected if isinstance(rejected, int) else 0

@@ -150,3 +150,66 @@ def test_tracking_without_write_access(stack, tokens, kind):
     result = json.loads(response.body)
     assert result["status"] == "success"
     assert (result["tracked"], result["invalid"]) == (1, 2)
+
+
+@pytest.fixture
+def token_in_plone(stack):
+    """Save another Matomo token in Plone, restored afterwards."""
+    record = "matomoaitracker.matomo_token_auth"
+    original = stack.registry_get(record)
+    yield lambda token: stack.registry_set({record: token})
+    stack.registry_set({record: original})
+
+
+def messages(results, level):
+    return [text for result_level, text in results if result_level == level]
+
+
+def test_connection(stack):
+    results = stack.check_connection()
+
+    assert messages(results, "error") == []
+    info = messages(results, "info")
+    assert info[0].startswith("Matomo ")
+    assert any(text.startswith("Matomo Site ID 1: ") for text in info)
+    assert any(text.startswith("AI bots Site ID 2: ") for text in info)
+    for dimension in ("Bot category", "Cache status", "Bot name"):
+        assert any(text.startswith(f"{dimension} dimension ") for text in info)
+    warnings = messages(results, "warning")
+    if stack.matomo.real and int(stack.matomo.version.split(".")[0]) >= 6:
+        # The token of Plone is not a super user's.
+        [warning] = warnings
+        assert "cannot read Matomo's tracking spam prevention settings" in warning
+    else:
+        assert warnings == []
+
+
+@pytest.mark.parametrize("kind", ["user with View access", "token with View access"])
+def test_connection_without_write_access(stack, tokens, token_in_plone, kind):
+    if kind not in tokens:
+        pytest.skip(f"Matomo {stack.matomo.version} has no token access levels")
+    token_in_plone(tokens[kind])
+
+    errors = messages(stack.check_connection(), "error")
+
+    assert [error.split(":")[0] for error in errors] == [
+        "Matomo Site ID 1",
+        "AI bots Site ID 2",
+    ]
+    for error in errors:
+        assert "but the token cannot track the time and client IP" in error
+
+
+def test_connection_as_super_user(stack, token_in_plone):
+    if not stack.matomo.real:
+        pytest.skip("Tests a real Matomo")
+    token_in_plone(stack.matomo.token)
+
+    warnings = messages(stack.check_connection(), "warning")
+
+    if blocks_clouds(stack.matomo):
+        [warning] = warnings
+        assert "Matomo blocks tracking requests from cloud networks" in warning
+        assert "Block traffic requests from Cloud provider IP ranges" in warning
+    else:
+        assert warnings == []

@@ -93,7 +93,9 @@ passes are the requests that reached Plone.
   styles, scripts, images and fonts.
 
 **Test connection** checks the saved settings against Matomo: whether the sites exist
-for the token, and whether the custom dimensions exist and are active.
+for the token and the token can track in them, whether the custom dimensions exist and
+are active, and whether Matomo's tracking spam prevention blocks AI crawlers. It sends
+one tracking request per site that Matomo discards, nothing is stored.
 
 Above the settings, **Tracking status** shows when the shipper last delivered a batch,
 how many tracking requests were sent, rejected by Matomo or not tracked, and the last
@@ -101,12 +103,34 @@ error. It is kept in memory: it counts what the Zope instance showing the contro
 handled since it started.
 
 **Matomo token**: create an auth token in Matomo under *Personal* > *Security* for a
-user with write access to the sites, and paste it. Matomo needs it for the original
-request time and the client IP. The token is never shown again, not even in the page
+user with Write access to the sites, and paste it. Matomo 6 asks for the token's own
+access level: choose *Write* or *Inherit*, a token with *View* access cannot track.
+Matomo needs it for the original request time and the client IP: without Write access
+it rejects the requests of the AI bots site, and of AI assistants when they are
+delivered more than a day late. The token is never shown again, not even in the page
 source: leave the field empty to keep it, or use **Remove token**. It is stored in the
 Plone registry, which only Managers and Site Administrators can read. To keep it out
 of the database, set the `MATOMO_AI_TOKEN_AUTH` environment variable of Plone instead:
 it overrides the stored token.
+
+### Matomo's tracking spam prevention
+
+Matomo 6 has tracking spam prevention built in, and Matomo 5 has it as the
+TrackingSpamPrevention plugin. Two of its settings, under *Administration* > *System* >
+*General settings* > *TrackingSpamPrevention*, leave out visits of AI crawlers in the
+AI bots site, while Matomo still answers that it tracked them. The AI Chatbots report is
+not affected.
+
+- **Block traffic requests from Cloud provider IP ranges** and **Block tracking requests
+  from Cloud hosting providers**: AI crawlers mostly run in cloud networks. Matomo 6
+  switches these on for new installations, and when updating a Matomo 5 that never had
+  the plugin. Switch them off for the AI bots site to work; this applies to all sites of
+  the Matomo installation.
+- **Max actions to record per visit**: keep it at `0`, otherwise Matomo blocks the IP
+  address of a crawler for up to 24 hours once it made more requests.
+
+**Test connection** reports these settings when the token is a super user's, and
+otherwise reminds you to check them with Matomo 6.
 
 Submitting requests to `@@matomoaitracker` needs the permission
 `collective.matomoaitracker: Submit tracking events`. Create a user for the shipper with

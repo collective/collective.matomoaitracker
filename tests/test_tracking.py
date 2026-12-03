@@ -360,6 +360,33 @@ class TrackingViewTestCase(TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(result, {"tracked": 0, "rejected": 1, "skipped": 0})
 
+    def test_rejected_requests_without_indices(self):
+        # Matomo 6 leaves out invalid_indices.
+        self.configure_bot_site()
+        self.matomo.write_access = False
+
+        with self.assertLogs("collective.matomoaitracker", "WARNING") as logs:
+            status, result = self.call({"events": [event()]})
+
+        self.assertEqual(status, 200)
+        # The visit in the AI bots site has the client IP, and both have a
+        # time of more than a day ago.
+        self.assertEqual(result, {"tracked": 0, "rejected": 2, "skipped": 0})
+        self.assertIn("Matomo rejected 2 tracking request(s). Without", logs.output[0])
+
+    def test_refused_token_is_reported(self):
+        for response_status in (401, 403):
+            with self.subTest(status=response_status):
+                self.matomo.status = response_status
+
+                status, _result = self.call({"events": [event()]})
+
+                self.assertEqual(status, 502)
+                self.assertIn(
+                    f"HTTP {response_status}: Matomo refused the token",
+                    STATUS.last_error or "",
+                )
+
     def test_matomo_errors_ask_for_a_retry(self):
         for response_status, response in (
             (500, {"status": "error"}),
