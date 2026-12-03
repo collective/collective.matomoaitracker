@@ -7,8 +7,10 @@
 #            → Traefik :8000 (entrypoint internal, VirtualHostMonster rewrite)
 #            → Plone
 #
-# matomoaitracker.vcl is the add-on's varnish/matomoaitracker.vcl, of the same release
-# as the add-on and the images.
+# matomoaitracker.vcl is the add-on's varnish/matomoaitracker.vcl: plone-varnish 1.2.0
+# and later has it, of the release in its label io.github.collective.matomoaitracker.version.
+# Use the same release of the add-on and the images.  This example mounts the one of
+# this checkout over it.
 vcl 4.1;
 
 include "plone/client.vcl";

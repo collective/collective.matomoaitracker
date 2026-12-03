@@ -153,6 +153,12 @@ credentials.
 Other targets: `make stack-logs`, `make stack-stop` and `make stack-remove-data`.
 
 
+### Release 📦
+
+`make release`.  A release that changes `varnish/matomoaitracker.vcl` also needs a
+release of [plone-varnish](https://github.com/zestsoftware/plone-varnish), which ships
+that file: `make update-matomoaitracker VERSION=<release>` there.
+
 ### Add features using `plonecli` or `bobtemplates.plone`
 
 This package provides markers as strings (`<!-- extra stuff goes here -->`) that are compatible with [`plonecli`](https://github.com/plone/plonecli) and [`bobtemplates.plone`](https://github.com/plone/bobtemplates.plone).
@@ -183,7 +189,7 @@ See also the documentation of [Mockup and Patternslib](https://6.docs.plone.org/
 
 ## License
 
-The project is licensed under GPLv2.
+The project is licensed under MIT, see [LICENSE.md](LICENSE.md).
 
 ## Credits and acknowledgements 🙏
 
