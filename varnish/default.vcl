@@ -75,6 +75,7 @@ sub detect_requesttype {
 sub vcl_recv {
     set req.backend_hint = nginx;
 
+    call matomoaitracker_recv;
     call detect_protocol;
     call detect_debug;
     call detect_auth;
@@ -133,6 +134,10 @@ sub vcl_recv {
     }
 
     return (hash);
+}
+
+sub vcl_backend_fetch {
+    call matomoaitracker_backend_fetch;
 }
 
 sub vcl_pipe {

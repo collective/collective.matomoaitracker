@@ -13,6 +13,14 @@ server s1 -repeat 6 -keepalive {
 varnish v1 -arg "-p vcl_path=${testdir}/.." -vcl+backend {
     import std;
     include "matomoaitracker.vcl";
+
+    sub vcl_recv {
+        call matomoaitracker_recv;
+    }
+
+    sub vcl_backend_fetch {
+        call matomoaitracker_backend_fetch;
+    }
 } -start
 
 client c1 {

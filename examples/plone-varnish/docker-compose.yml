@@ -1,0 +1,154 @@
+# Example stack: collective.matomoaitracker with plone-varnish
+# (https://github.com/zestsoftware/plone-varnish), Plone 6 Classic UI behind Traefik
+# and Varnish, tracking AI bots in a fake Matomo.
+#
+#     cd examples/plone-varnish
+#     docker compose up -d --build
+#     curl -A "Claude-User/1.0" http://plone.localhost:8095/
+#     curl http://localhost:8096/_requests       (a few seconds later)
+#     docker compose down -v
+#
+# Requests:
+#
+#   browser → Traefik (web, :8095) → Varnish (plone-varnish, default.vcl)
+#           → Traefik (internal :8000, VirtualHostMonster) → Plone
+#
+# Tracking:
+#
+#   Varnish (log: ai-bot:<category>) → varnishncsa → ai-bots.log → shipper
+#           → Plone @@matomoaitracker → Matomo
+#
+# In a project, replace each `build:` by the `image:` in the comment above it, of the
+# release of the add-on in the backend.  Varnish, varnishncsa and the shipper share
+# volumes: in Docker Swarm they must run on the same node, and Varnish is updated with
+# `order: stop-first` (a second varnishd cannot use the shared working directory).
+
+name: matomoaitracker-example-plone-varnish
+
+x-shipper-account: &shipper-account
+  MATOMO_AI_USERNAME: matomo-ai-shipper
+  MATOMO_AI_PASSWORD: ${MATOMO_AI_SHIPPER_PASSWORD:-shipper-secret}
+
+services:
+
+  traefik:
+    image: traefik:v3.7
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.constraints=Label(`com.docker.compose.project`, `matomoaitracker-example-plone-varnish`)
+      # Public: everything from outside.  No trustedIPs: X-Forwarded-For and
+      # X-Forwarded-Proto from the client are replaced.
+      - --entrypoints.web.address=:80
+      # Internal: only for Varnish, whose X-Forwarded-For is kept.
+      - --entrypoints.internal.address=:8000
+      - --entrypoints.internal.forwardedHeaders.trustedIPs=172.31.235.11
+    ports:
+      - "${PUBLIC_PORT:-8095}:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      default:
+        # In plone_proxies in default.vcl.
+        ipv4_address: 172.31.235.10
+
+  varnish:
+    image: ghcr.io/zestsoftware/plone-varnish:1.1
+    volumes:
+      - ./default.vcl:/etc/varnish/default.vcl:ro
+      # The add-on's VCL, of the same release as the add-on.
+      - ../../varnish/matomoaitracker.vcl:/etc/varnish/matomoaitracker.vcl:ro
+      # Shared memory log, read by varnishncsa.
+      - varnish-workdir:/var/lib/varnish/varnishd
+    depends_on:
+      - traefik
+    networks:
+      default:
+        # In the trustedIPs of Traefik's internal entrypoint.
+        ipv4_address: 172.31.235.11
+    labels:
+      - traefik.enable=true
+      - traefik.http.services.svc-varnish.loadbalancer.server.port=80
+      - traefik.http.routers.rt-public.rule=Host(`plone.localhost`)
+      - traefik.http.routers.rt-public.entrypoints=web
+      - traefik.http.routers.rt-public.service=svc-varnish
+
+  varnishncsa:
+    # In a project: the Varnish version of plone-varnish in the tag,
+    # image: ghcr.io/collective/matomoaitracker-varnishncsa:<release>-varnish9.1
+    build: ../../varnishncsa
+    volumes:
+      - varnish-workdir:/var/lib/varnish/varnishd
+      - ai-bot-log:/var/log/varnish
+    depends_on:
+      - varnish
+
+  shipper:
+    # In a project: image: ghcr.io/collective/matomoaitracker-shipper:<release>
+    build: ../../shipper
+    environment:
+      <<: *shipper-account
+      # Directly to Plone, not through Varnish, which blocks @@matomoaitracker.
+      MATOMO_AI_PLONE_URL: http://backend:8080/Plone
+      # Without TLS here.  The default is https, for a site behind a TLS terminator.
+      MATOMO_AI_SCHEME: http
+    volumes:
+      - ai-bot-log:/var/log/varnish:ro
+      - shipper-state:/var/lib/matomo-ai-shipper
+    depends_on:
+      - varnishncsa
+      - backend
+
+  backend:
+    # Plone with the add-on.  Its scripts/create_site.py creates the site, applies the
+    # Matomo settings below and creates the shipper's user, with only the role
+    # Matomo AI Tracker.  In a project: your backend image with the add-on.
+    build: ../..
+    environment:
+      <<: *shipper-account
+      MATOMO_BASE_URL: http://matomo:8000
+      MATOMO_SITE_ID: "1"
+      MATOMO_BOT_SITE_ID: "2"
+      MATOMO_DIMENSION_CATEGORY: "1"
+      MATOMO_DIMENSION_CACHE: "2"
+      MATOMO_DIMENSION_BOT: "3"
+      MATOMO_AI_TOKEN_AUTH: test-token
+      # Plone purges changed content from Varnish.
+      CACHING_PROXIES: http://varnish:80
+    volumes:
+      - data:/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.services.svc-backend.loadbalancer.server.port=8080
+      - traefik.http.routers.rt-site.rule=Host(`plone.localhost`)
+      - traefik.http.routers.rt-site.entrypoints=internal
+      - traefik.http.routers.rt-site.service=svc-backend
+      - traefik.http.routers.rt-site.middlewares=mw-vhm
+      - "traefik.http.middlewares.mw-vhm.replacepathregex.regex=^/(.*)"
+      - "traefik.http.middlewares.mw-vhm.replacepathregex.replacement=/VirtualHostBase/http/plone.localhost:${PUBLIC_PORT:-8095}/Plone/VirtualHostRoot/$$1"
+
+  # A fake Matomo, which records the tracking requests on /_requests.  In a project:
+  # MATOMO_BASE_URL of the backend is your Matomo.
+  matomo:
+    build: ../../matomo-fake
+    environment:
+      FAKE_MATOMO_TOKEN_AUTH: test-token
+    ports:
+      - "${MATOMO_PORT:-8096}:8000"
+
+networks:
+  default:
+    ipam:
+      config:
+        # Fixed, for the ACLs in default.vcl and Traefik's trustedIPs.
+        - subnet: 172.31.235.0/24
+
+volumes:
+  data: {}
+  varnish-workdir:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: mode=1777
+  ai-bot-log: {}
+  shipper-state: {}

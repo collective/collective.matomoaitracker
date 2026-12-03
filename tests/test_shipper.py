@@ -1,6 +1,7 @@
 from http.server import BaseHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 from shipper.matomo_ai_shipper import LogReader
+from shipper.matomo_ai_shipper import main
 from shipper.matomo_ai_shipper import PloneClient
 from shipper.matomo_ai_shipper import Shipper
 from shipper.matomo_ai_shipper import State
@@ -19,7 +20,6 @@ def log_line(url="/page", **overrides):
         "time": "1791100000",
         "client_ip": "10.0.0.2",
         "forwarded_for": "192.0.2.10, 10.0.0.1",
-        "proto": "https",
         "host": "www.example.org",
         "url": url,
         "status": "200",
@@ -53,7 +53,6 @@ class TestToEvent:
         event = to_event(
             log_line(
                 forwarded_for="",
-                proto="",
                 bytes="-",
                 content_type="",
                 referrer="https://a.b/",
@@ -61,17 +60,23 @@ class TestToEvent:
         )
 
         assert event is not None
-        assert event["url"] == "http://www.example.org/page"
+        assert event["url"] == "https://www.example.org/page"
         assert event["ip"] == "10.0.0.2"
         assert event["referrer"] == "https://a.b/"
         assert "bytes" not in event
         assert "content_type" not in event
 
-    def test_default_scheme(self):
-        event = to_event(log_line(proto=""), default_scheme="https")
+    def test_scheme(self):
+        event = to_event(log_line(), scheme="http")
 
         assert event is not None
-        assert event["url"].startswith("https://")
+        assert event["url"] == "http://www.example.org/page"
+
+    def test_proto_of_1_0_0a1_is_ignored(self):
+        event = to_event(log_line(proto="http"))
+
+        assert event is not None
+        assert event["url"] == "https://www.example.org/page"
 
     @pytest.mark.parametrize(
         "line",
@@ -319,3 +324,58 @@ class TestShipper:
 
         assert not running.is_alive()
         assert state.load() == (None, 0)
+
+
+class TestMain:
+    @pytest.fixture
+    def started(self, monkeypatch, tmp_path):
+        """The shipper main() would run, without running it."""
+        shippers = []
+        monkeypatch.setattr(Shipper, "run", lambda self: shippers.append(self))
+        monkeypatch.setenv("MATOMO_AI_PLONE_URL", "http://plone:8080/Plone")
+        monkeypatch.setenv("MATOMO_AI_USERNAME", "shipper")
+        monkeypatch.setenv("MATOMO_AI_PASSWORD", "secret")
+        monkeypatch.setenv("MATOMO_AI_LOG_FILE", str(tmp_path / "ai-bots.log"))
+        monkeypatch.setenv("MATOMO_AI_STATE_FILE", str(tmp_path / "state.json"))
+        return shippers
+
+    def test_options_from_the_environment(self, started, monkeypatch):
+        monkeypatch.setenv("MATOMO_AI_BATCH_SIZE", "10")
+        monkeypatch.setenv("MATOMO_AI_FLUSH_INTERVAL", "1")
+        monkeypatch.setenv("MATOMO_AI_MAX_BACKOFF", "60")
+        monkeypatch.setenv("MATOMO_AI_SCHEME", "https")
+
+        assert main([]) == 0
+
+        shipper = started[0]
+        assert shipper.batch_size == 10
+        assert shipper.flush_interval == 1.0
+        assert shipper.max_backoff == 60.0
+        assert shipper.scheme == "https"
+
+    def test_defaults(self, started):
+        assert main([]) == 0
+
+        shipper = started[0]
+        assert shipper.batch_size == 100
+        assert shipper.scheme == "https"
+
+    def test_options_override_the_environment(self, started, monkeypatch):
+        monkeypatch.setenv("MATOMO_AI_SCHEME", "http")
+
+        assert main(["--scheme", "https", "--flush-interval", "2"]) == 0
+
+        assert started[0].scheme == "https"
+        assert started[0].flush_interval == 2.0
+
+    def test_default_scheme_option_of_1_0_0a1(self, started):
+        assert main(["--default-scheme", "https"]) == 0
+
+        assert started[0].scheme == "https"
+
+    def test_wrong_scheme_in_the_environment(self, started, monkeypatch):
+        monkeypatch.setenv("MATOMO_AI_SCHEME", "ftp")
+
+        with pytest.raises(SystemExit):
+            main([])
+        assert started == []

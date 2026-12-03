@@ -55,10 +55,12 @@ services:
 
   shipper:
     build: shipper
-    # Send every second, so the stack tests do not wait long.
-    command: ["matomo-ai-shipper", "--verbose", "--flush-interval", "1"]
     environment:
       <<: *shipper-account
+      # Send every second, so the stack tests do not wait long.
+      MATOMO_AI_FLUSH_INTERVAL: "1"
+      # Without TLS: the URLs of the stack are http.
+      MATOMO_AI_SCHEME: http
       # Directly to Plone, not through Varnish.
       MATOMO_AI_PLONE_URL: http://plone:8080/Plone
       MATOMO_AI_LOG_FILE: /var/log/varnish/ai-bots.log

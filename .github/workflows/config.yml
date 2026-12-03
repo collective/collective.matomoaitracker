@@ -10,7 +10,7 @@ on:
       plone-version:
         required: false
         type: string
-        default: "6.2.2"
+        default: "6.2.3"
     outputs:
       backend:
         description: "Flag reporting if we should run the backend jobs"

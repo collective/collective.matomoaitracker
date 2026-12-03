@@ -56,8 +56,10 @@ And to create the Plone site:
 make create-site
 ```
 
-This Addon expects you to run a varnish, varnishnsca and shipper Docker image.
-Examples can be found in the subfolder for each service.
+The add-on also needs Varnish with its VCL, varnishncsa and the shipper. Each release
+publishes the images `ghcr.io/collective/matomoaitracker-varnishncsa` and
+`ghcr.io/collective/matomoaitracker-shipper`, see
+[the add-on's README](src/collective/matomoaitracker/README.md#docker-images-).
 
 
 ## Contribute
