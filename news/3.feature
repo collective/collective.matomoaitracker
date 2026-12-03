@@ -1,1 +1,0 @@
-Publish the Docker images `ghcr.io/collective/matomoaitracker-shipper` and `ghcr.io/collective/matomoaitracker-varnishncsa` with each release. The varnishncsa image waits for Varnish and rotates its log once a day. The shipper takes all its options as environment variables.

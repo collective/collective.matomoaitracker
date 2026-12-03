@@ -1,2 +1,0 @@
-`varnish/matomoaitracker.vcl` defines the subroutines `matomoaitracker_recv` and `matomoaitracker_backend_fetch`, call them from your `vcl_recv` and `vcl_backend_fetch`.
-The shipper tracks every URL as `https`, unless `--scheme` (`MATOMO_AI_SCHEME`) is `http`, instead of taking the scheme from `X-Forwarded-Proto`: Varnish only sees `http` when TLS ends in front of it. `--default-scheme` is the old name of `--scheme`, and `ai-bots.format` no longer has the `proto` field.

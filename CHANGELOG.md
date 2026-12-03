@@ -9,6 +9,29 @@
 
 <!-- towncrier release notes start -->
 
+## 1.0.0a2 (2026-12-03)
+
+
+### Breaking
+
+- `varnish/matomoaitracker.vcl` defines the subroutines `matomoaitracker_recv` and `matomoaitracker_backend_fetch`, call them from your `vcl_recv` and `vcl_backend_fetch`.
+  The shipper tracks every URL as `https`, unless `--scheme` (`MATOMO_AI_SCHEME`) is `http`, instead of taking the scheme from `X-Forwarded-Proto`: Varnish only sees `http` when TLS ends in front of it. `--default-scheme` is the old name of `--scheme`, and `ai-bots.format` no longer has the `proto` field. [#3](https://github.com/collective/collective.matomoaitracker/issues/3)
+
+
+### Feature
+
+- Publish the Docker images `ghcr.io/collective/matomoaitracker-shipper` and `ghcr.io/collective/matomoaitracker-varnishncsa` with each release. The varnishncsa image waits for Varnish and rotates its log once a day. The shipper takes all its options as environment variables. [#3](https://github.com/collective/collective.matomoaitracker/issues/3)
+
+
+### Bugfix
+
+- The control panel refuses the Matomo Site ID as AI bots Site ID, and **Test connection** reports it: crawler visits would mix with the visits of people. The development stack uses site 2 for the AI bots. [#3](https://github.com/collective/collective.matomoaitracker/issues/3)
+
+
+### Internal
+
+- Develop and test with Plone 6.2.3. [#3](https://github.com/collective/collective.matomoaitracker/issues/3)
+
 ## 1.0.0a1 (2026-10-08)
 
 

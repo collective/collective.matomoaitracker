@@ -1,1 +1,0 @@
-The control panel refuses the Matomo Site ID as AI bots Site ID, and **Test connection** reports it: crawler visits would mix with the visits of people. The development stack uses site 2 for the AI bots.
