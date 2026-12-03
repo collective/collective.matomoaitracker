@@ -236,7 +236,7 @@ make test
 
 ## License 📄
 
-This project is licensed under GPLv2.
+This project is licensed under MIT.
 
 ## Credits 🙏
 

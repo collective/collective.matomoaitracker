@@ -189,7 +189,7 @@ See also the documentation of [Mockup and Patternslib](https://6.docs.plone.org/
 
 ## License
 
-The project is licensed under GPLv2.
+The project is licensed under MIT, see [LICENSE.md](LICENSE.md).
 
 ## Credits and acknowledgements 🙏
 
