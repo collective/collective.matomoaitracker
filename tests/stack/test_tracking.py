@@ -68,12 +68,12 @@ def test_tracked_url_and_time(stack, caching_policy):
         marker,
         path="/some/page",
         user_agent="GPTBot/1.1",
-        headers={"X-Forwarded-Proto": "https"},
     )
 
     [request] = stack.wait_tracked(marker, 1)
+    # MATOMO_AI_SCHEME of the shipper in docker-compose.yml.
     assert request["url"] == (
-        f"https://localhost:{stack.varnish_port}/some/page?marker={marker}"
+        f"http://localhost:{stack.varnish_port}/some/page?marker={marker}"
     )
     # The time of the request, not of shipping it.
     assert int(sent) <= int(request["cdt"]) <= sent + 2

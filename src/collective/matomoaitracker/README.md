@@ -72,8 +72,13 @@ In the **Matomo AI Chatbot Tracking** control panel:
   panel then shows it read-only. Use it when a production database is copied to test
   environments that should not track.
 - **Matomo Base URL** and **Matomo Site ID**.
-- **Matomo AI bots Site ID** (optional): a separate site for all AI bot requests. Use a
-  separate site, as these visits would otherwise mix with human visitors.
+- **Matomo AI bots Site ID** (optional): a separate site for all AI bot requests. Create
+  a new site for it in Matomo: crawler requests count as visits, and in the Matomo site
+  they would mix with the visits of people, raising the visits, lowering the time on the
+  site and changing the most visited pages. The control panel refuses the Matomo Site
+  ID here, and **Test connection** reports it when it was set otherwise. There is no
+  default: site IDs belong to the Matomo installation, and another ID may be another
+  website there.
 - **Categories tracked in the AI bots site**: AI assistants, search crawlers and
   training crawlers, all by default.
 - **Bot category dimension ID**, **Cache status dimension ID** and **Bot name dimension
@@ -109,18 +114,96 @@ the **Matomo AI Tracker** role, which only has this permission.
 
 ## Varnish integration 🧊
 
-Include the VCL at the top level of your VCL, after `import std;`:
+Include [`varnish/matomoaitracker.vcl`](../../../varnish/matomoaitracker.vcl) at the
+top level of your VCL, after `import std;`, and call its subroutines from yours:
 
 ```vcl
 import std;
 include "matomoaitracker.vcl";
+
+sub vcl_recv {
+    # After setting the client IP, before anything that may return.
+    call matomoaitracker_recv;
+}
+
+sub vcl_backend_fetch {
+    call matomoaitracker_backend_fetch;
+}
 ```
 
-It defines `vcl_recv` and `vcl_backend_fetch` code, which Varnish runs before your own.
-It also blocks `@@matomoaitracker` from the outside: the shipper calls Plone directly.
+`matomoaitracker_recv` also blocks `@@matomoaitracker` from the outside: the shipper
+calls Plone directly. Use the file of the same release as the add-on: its bot lists
+match the add-on's.
 
-For varnishncsa and the shipper, see the systemd units and logrotate configuration in
-[`varnishncsa/`](../../../varnishncsa/) and [`shipper/`](../../../shipper/):
+## Docker images 🐳
+
+Each release publishes the varnishncsa and shipper images, so a project only adds two
+services to its stack:
+
+- `ghcr.io/collective/matomoaitracker-varnishncsa:<release>-varnish<X.Y>`: varnishncsa
+  with [`ai-bots.format`](../../../varnishncsa/ai-bots.format). It waits for Varnish,
+  and renames `ai-bots.log` to `ai-bots.log.1` once a day (`ROTATE_INTERVAL` in
+  seconds, `0` for never). It reads Varnish's shared memory log, so it needs the same
+  Varnish version as varnishd, and its working directory. For another Varnish version,
+  build it from the release:
+  `docker build --build-arg VARNISH_VERSION=<X.Y> https://github.com/collective/collective.matomoaitracker.git#<release>:varnishncsa`.
+  With other `QUERY`, `FORMAT_FILE` and `LOG_FILE` values, and a format file mounted in
+  the container, it can also log other requests.
+- `ghcr.io/collective/matomoaitracker-shipper:<release>`: the shipper, configured with
+  environment variables (`matomo-ai-shipper --help`).
+
+```yaml
+services:
+  varnish:
+    image: varnish:9.1
+    volumes:
+      # Shared memory log, read by varnishncsa.
+      - varnish-workdir:/var/lib/varnish/varnishd
+
+  varnishncsa:
+    image: ghcr.io/collective/matomoaitracker-varnishncsa:1.0.0-varnish9.1
+    volumes:
+      - varnish-workdir:/var/lib/varnish/varnishd
+      - ai-bot-log:/var/log/varnish
+
+  matomo-ai-shipper:
+    image: ghcr.io/collective/matomoaitracker-shipper:1.0.0
+    environment:
+      # Directly to Plone, not through Varnish, which blocks @@matomoaitracker.
+      MATOMO_AI_PLONE_URL: http://backend:8080/Plone
+      MATOMO_AI_USERNAME: matomo-ai-shipper
+      MATOMO_AI_PASSWORD: ${MATOMO_AI_SHIPPER_PASSWORD}
+    volumes:
+      - ai-bot-log:/var/log/varnish:ro
+      - matomo-ai-shipper:/var/lib/matomo-ai-shipper
+
+volumes:
+  varnish-workdir: {}
+  ai-bot-log: {}
+  matomo-ai-shipper: {}
+```
+
+The three services share volumes, so in Docker Swarm they run on the same node. A second
+varnishd cannot start while the old one uses the shared working directory: update the
+`varnish` service with `order: stop-first`. The shipper keeps its position in its
+volume and catches up after an outage of up to one rotation interval.
+
+Shipper settings: `MATOMO_AI_PLONE_URL`, `MATOMO_AI_USERNAME`, `MATOMO_AI_PASSWORD` (or
+`MATOMO_AI_PASSWORD_FILE`), `MATOMO_AI_LOG_FILE`, `MATOMO_AI_STATE_FILE`,
+`MATOMO_AI_BATCH_SIZE`, `MATOMO_AI_FLUSH_INTERVAL`, `MATOMO_AI_MAX_BACKOFF`,
+`MATOMO_AI_VERBOSE` (`true` in the image) and `MATOMO_AI_SCHEME`: the scheme of the
+public URLs that are tracked, `https` by default. Varnish only sees `http` when TLS ends
+in front of it, so the shipper does not take the scheme from the request.
+
+A complete stack with [plone-varnish](https://github.com/zestsoftware/plone-varnish)'s
+shared Plone rules, Traefik, Plone, varnishncsa, the shipper and a fake Matomo is in
+[`examples/plone-varnish/`](../../../examples/plone-varnish/).
+
+## Without Docker 🖥️
+
+For varnishncsa and the shipper as system services, see the systemd units and logrotate
+configuration in [`varnishncsa/`](../../../varnishncsa/) and
+[`shipper/`](../../../shipper/):
 
 ```shell
 cp varnishncsa/ai-bots.format /etc/varnish/
@@ -130,10 +213,6 @@ install -m 755 shipper/matomo_ai_shipper.py /usr/local/bin/matomo-ai-shipper
 install -d -m 700 /etc/matomo-ai-shipper   # put the service user's password in ./password
 systemctl enable --now matomo-ai-varnishncsa matomo-ai-shipper
 ```
-
-The shipper is configured with environment variables or options, see
-`matomo-ai-shipper --help`. When a TLS terminator in front of Varnish does not send
-`X-Forwarded-Proto`, use `--default-scheme https`.
 
 ## Development 🛠️
 

@@ -1,18 +1,27 @@
 # Classify AI bot requests for collective.matomoaitracker.
 #
-# Include this file at the top level of your VCL, after `import std;` and
-# before your own subroutines:
+# Include this file at the top level of your VCL, after `import std;`, and
+# call its subroutines from your own:
 #
+#     import std;
 #     include "matomoaitracker.vcl";
 #
-# Varnish concatenates subroutines that are defined more than once, so the
-# code below runs at the start of your own vcl_recv and vcl_backend_fetch.
+#     sub vcl_recv {
+#         # After setting the client IP, before anything that may return.
+#         call matomoaitracker_recv;
+#         ...
+#     }
+#
+#     sub vcl_backend_fetch {
+#         call matomoaitracker_backend_fetch;
+#         ...
+#     }
 #
 # Nothing here makes HTTP calls: the category is written to the Varnish log as
 # `ai-bot:<category>`, where varnishncsa picks it up (see varnishncsa/).
 # The bot lists must match src/collective/matomoaitracker/bots.py.
 
-sub vcl_recv {
+sub matomoaitracker_recv {
     # Never trust a classification sent by the client.
     unset req.http.X-AI-Bot;
 
@@ -35,7 +44,7 @@ sub vcl_recv {
     }
 }
 
-sub vcl_backend_fetch {
+sub matomoaitracker_backend_fetch {
     # The classification is only for the Varnish log, not for the backend.
     unset bereq.http.X-AI-Bot;
 }

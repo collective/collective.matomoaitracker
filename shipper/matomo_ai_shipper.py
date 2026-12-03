@@ -42,8 +42,11 @@ logger = logging.getLogger("matomo_ai_shipper")
 PERMANENT_FAILURES = frozenset((400, 405, 413, 422))
 
 
-def to_event(line, default_scheme="http"):
+def to_event(line, scheme="https"):
     """Convert a varnishncsa JSON line to an event for the Plone view.
+
+    `scheme` is the scheme of the public URL: Varnish only sees http when TLS
+    ends in front of it.
 
     Returns None for lines that cannot be used.
     """
@@ -58,9 +61,6 @@ def to_event(line, default_scheme="http"):
     path = data.get("url", "")
     if not host or not path.startswith("/"):
         return None
-    scheme = data.get("proto", "").split(",")[0].strip().lower()
-    if scheme not in ("http", "https"):
-        scheme = default_scheme
     timestamp = to_int(data.get("time"))
     if timestamp is None:
         return None
@@ -277,7 +277,7 @@ class Shipper:
         batch_size=100,
         flush_interval=5.0,
         max_backoff=300.0,
-        default_scheme="http",
+        scheme="https",
     ):
         self.reader = reader
         self.state = state
@@ -285,7 +285,7 @@ class Shipper:
         self.batch_size = batch_size
         self.flush_interval = flush_interval
         self.max_backoff = max_backoff
-        self.default_scheme = default_scheme
+        self.scheme = scheme
         self.stopping = threading.Event()
 
     def stop(self, *args):
@@ -316,7 +316,7 @@ class Shipper:
         """Send lines until they are accepted, return False when stopping."""
         events = []
         for line in lines:
-            event = to_event(line.decode("utf-8", "replace"), self.default_scheme)
+            event = to_event(line.decode("utf-8", "replace"), self.scheme)
             if event is None:
                 logger.warning("Skipping unreadable log line: %r", line[:200])
             else:
@@ -371,16 +371,39 @@ def main(argv=None):
         default=environ.get("MATOMO_AI_PASSWORD_FILE"),
         help="file with the password, or set MATOMO_AI_PASSWORD",
     )
-    parser.add_argument("--batch-size", type=int, default=100)
-    parser.add_argument("--flush-interval", type=float, default=5.0)
-    parser.add_argument("--max-backoff", type=float, default=300.0)
     parser.add_argument(
-        "--default-scheme",
-        default="http",
-        choices=("http", "https"),
-        help="scheme for requests without X-Forwarded-Proto",
+        "--batch-size",
+        type=int,
+        default=environ.get("MATOMO_AI_BATCH_SIZE", "100"),
+        help="most requests per POST to Plone (MATOMO_AI_BATCH_SIZE)",
     )
-    parser.add_argument("--verbose", action="store_true")
+    parser.add_argument(
+        "--flush-interval",
+        type=float,
+        default=environ.get("MATOMO_AI_FLUSH_INTERVAL", "5"),
+        help="seconds to wait for a full batch (MATOMO_AI_FLUSH_INTERVAL)",
+    )
+    parser.add_argument(
+        "--max-backoff",
+        type=float,
+        default=environ.get("MATOMO_AI_MAX_BACKOFF", "300"),
+        help="most seconds between retries (MATOMO_AI_MAX_BACKOFF)",
+    )
+    parser.add_argument(
+        # --default-scheme: the name in 1.0.0a1.
+        "--scheme",
+        "--default-scheme",
+        dest="scheme",
+        default=environ.get("MATOMO_AI_SCHEME") or "https",
+        choices=("http", "https"),
+        help="scheme of the public URLs (MATOMO_AI_SCHEME), default https",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        default=environ.get("MATOMO_AI_VERBOSE", "").lower() in ("1", "true", "yes"),
+        help="log every batch (MATOMO_AI_VERBOSE=true)",
+    )
     args = parser.parse_args(argv)
 
     password = environ.get("MATOMO_AI_PASSWORD")
@@ -388,6 +411,9 @@ def main(argv=None):
         password = Path(args.password_file).read_text().strip()
     if not args.plone_url or not args.username or not password:
         parser.error("--plone-url, --username and a password are required")
+    # Defaults from the environment are not checked against the choices.
+    if args.scheme not in ("http", "https"):
+        parser.error("the scheme must be http or https")
 
     logging.basicConfig(
         level=logging.INFO if args.verbose else logging.WARNING,
@@ -401,7 +427,7 @@ def main(argv=None):
         batch_size=args.batch_size,
         flush_interval=args.flush_interval,
         max_backoff=args.max_backoff,
-        default_scheme=args.default_scheme,
+        scheme=args.scheme,
     )
     signal.signal(signal.SIGTERM, shipper.stop)
     signal.signal(signal.SIGINT, shipper.stop)
