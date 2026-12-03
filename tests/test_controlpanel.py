@@ -74,6 +74,28 @@ class ControlPanelFunctionalTestCase(TestCase):
             "https://matomo.example",
         )
 
+    def test_bot_site_must_be_another_site(self):
+        self.browser.open(self.portal_url + "/@@matomo-ai-controlpanel")
+        self.browser.getControl(label="Matomo Site ID").value = "3"
+        self.browser.getControl(
+            label="Matomo Base URL"
+        ).value = "https://matomo.example"
+        self.browser.getControl(label="Matomo AI bots Site ID").value = "3"
+        self.browser.getControl("Save").click()
+
+        self.assertIn(
+            "The AI bots site must be another site than the Matomo site",
+            self.browser.contents or "",
+        )
+        registry = getUtility(IRegistry)
+        self.assertIsNone(registry.records["matomoaitracker.matomo_bot_site_id"].value)
+
+        self.browser.getControl(label="Matomo AI bots Site ID").value = "4"
+        self.browser.getControl("Save").click()
+        self.assertEqual(
+            registry.records["matomoaitracker.matomo_bot_site_id"].value, 4
+        )
+
 
 class ControlPanelStatusTestCase(TestCase):
     """The tracking status, the categories and the connection test."""
@@ -176,6 +198,18 @@ class ControlPanelStatusTestCase(TestCase):
         self.open()
         self.browser.getControl("Test connection").click()
         self.assertIn("Cannot reach Matomo", self.browser.contents or "")
+
+    def test_connection_with_the_same_site_for_bots(self):
+        # Not through the control panel, which refuses it.
+        api.portal.set_registry_record("matomoaitracker.matomo_bot_site_id", 1)
+        transaction.commit()
+        self.open()
+
+        self.browser.getControl("Test connection").click()
+
+        self.assertIn(
+            "AI bots Site ID 1 is the Matomo Site ID", self.browser.contents or ""
+        )
 
 
 class ControlPanelTokenTestCase(TestCase):

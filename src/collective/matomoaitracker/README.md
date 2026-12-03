@@ -72,8 +72,13 @@ In the **Matomo AI Chatbot Tracking** control panel:
   panel then shows it read-only. Use it when a production database is copied to test
   environments that should not track.
 - **Matomo Base URL** and **Matomo Site ID**.
-- **Matomo AI bots Site ID** (optional): a separate site for all AI bot requests. Use a
-  separate site, as these visits would otherwise mix with human visitors.
+- **Matomo AI bots Site ID** (optional): a separate site for all AI bot requests. Create
+  a new site for it in Matomo: crawler requests count as visits, and in the Matomo site
+  they would mix with the visits of people, raising the visits, lowering the time on the
+  site and changing the most visited pages. The control panel refuses the Matomo Site
+  ID here, and **Test connection** reports it when it was set otherwise. There is no
+  default: site IDs belong to the Matomo installation, and another ID may be another
+  website there.
 - **Categories tracked in the AI bots site**: AI assistants, search crawlers and
   training crawlers, all by default.
 - **Bot category dimension ID**, **Cache status dimension ID** and **Bot name dimension

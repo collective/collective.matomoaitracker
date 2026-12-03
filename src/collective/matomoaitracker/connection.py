@@ -43,7 +43,14 @@ def check_connection(settings):
     """Check the sites and dimensions, return (ok, message) tuples."""
     results = []
     sites = [("Matomo Site ID", settings["site_id"])]
-    if settings["bot_site_id"]:
+    if settings["bot_site_id"] and settings["bot_site_id"] == settings["site_id"]:
+        # Set outside the control panel, which refuses it.
+        results.append((
+            False,
+            f"AI bots Site ID {settings['bot_site_id']} is the Matomo Site ID:"
+            " crawler visits mix with the visits of people, use a separate site",
+        ))
+    elif settings["bot_site_id"]:
         sites.append(("AI bots Site ID", settings["bot_site_id"]))
     for label, site_id in sites:
         try:

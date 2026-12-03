@@ -5,6 +5,7 @@ from collective.matomoaitracker.bots import USER
 from zope import schema
 from zope.interface import Interface
 from zope.interface import Invalid
+from zope.interface import invariant
 from zope.interface import provider
 from zope.publisher.interfaces.browser import IDefaultBrowserLayer
 from zope.schema.interfaces import IVocabularyFactory
@@ -103,13 +104,26 @@ class IMatomoAITrackingControlPanel(Interface):  # pyright: ignore[reportGeneral
             "request, including search and training crawlers, is tracked. "
             "Matomo's AI Assistants reports leave crawlers out, this site shows "
             "how many requests they make, when, and how they load the server. "
-            "It is separate, as crawler requests count as visits and would "
-            "otherwise mix with human visitors. Leave empty to only track AI "
-            "assistants."
+            "Create a new site for it in Matomo: crawler requests count as "
+            "visits, and in the Matomo site they would mix with the visits of "
+            "people. Leave empty to only track AI assistants."
         ),
         min=1,
         required=False,
     )
+
+    @invariant
+    def separate_bot_site(data):  # pyright: ignore[reportSelfClsParameterName]
+        site_id = getattr(data, "matomo_site_id", None)
+        if site_id and getattr(data, "matomo_bot_site_id", None) == site_id:
+            raise Invalid(
+                _(
+                    "The AI bots site must be another site than the Matomo "
+                    "site: crawler requests count as visits, and would mix "
+                    "with the visits of people. Create a new site for them "
+                    "in Matomo, or leave the AI bots Site ID empty."
+                )
+            )
 
     matomo_bot_site_categories = schema.List(
         title=_("Categories tracked in the AI bots site"),
