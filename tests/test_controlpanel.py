@@ -149,6 +149,12 @@ class ControlPanelStatusTestCase(TestCase):
         self.assertIn(f'datetime="{STATUS.last_batch.isoformat()}"', contents)
         self.assertIn('data-pat-display-time="from-now: true"', contents)
         self.assertIn("Matomo did not accept the requests: HTTP 500", contents)
+        self.assertIn("Without Write access, the token cannot track", contents)
+
+    def test_status_without_rejected_requests(self):
+        STATUS.record_batch(tracked=5, rejected=0, skipped=2)
+
+        self.assertNotIn("Without Write access", self.open())
 
     def test_categories_are_checkboxes(self):
         self.open()
@@ -161,19 +167,118 @@ class ControlPanelStatusTestCase(TestCase):
             self.assertTrue(self.browser.getControl(label).selected)
 
     def test_connection(self):
-        self.open()
+        contents = self.connection_messages()
 
-        self.browser.getControl("Test connection").click()
-
-        contents = self.browser.contents or ""
+        self.assertIn("Matomo 6.0.0", contents)
         self.assertIn("Matomo Site ID 1: Site 1", contents)
         self.assertIn("AI bots Site ID 2: Site 2", contents)
+        self.assertNotIn("cannot track", contents)
         self.assertIn("Bot category dimension 3: Bot category (visit scope)", contents)
         self.assertIn("Cache status dimension 4: not active", contents)
         self.assertIn("Bot name dimension 5: Bot name (action scope)", contents)
         self.assertEqual(
             {call["token_auth"] for call in self.matomo.api_calls}, {"secret"}
         )
+
+    def test_connection_checks_that_the_token_can_track(self):
+        # One tracking request per site, that Matomo discards.
+        self.connection_messages()
+
+        requests = self.matomo.tracked
+        self.assertEqual([request["idsite"] for request in requests], ["1", "2"])
+        for request in requests:
+            self.assertEqual(request["recMode"], "1")
+            self.assertEqual(
+                request["ua"], "collective.matomoaitracker connection test"
+            )
+        self.assertEqual(
+            {bulk["token_auth"] for bulk in self.matomo.bulk_requests}, {"secret"}
+        )
+
+    def test_connection_without_write_access(self):
+        self.matomo.write_access = False
+
+        contents = self.connection_messages()
+
+        self.assertIn(
+            "Matomo Site ID 1: Site 1, but the token cannot track the time and "
+            "client IP of the requests",
+            contents,
+        )
+        self.assertIn("AI bots Site ID 2: Site 2, but the token cannot", contents)
+
+    def test_connection_with_a_token_refused_for_tracking(self):
+        self.matomo.status = 401
+
+        contents = self.connection_messages()
+
+        self.assertIn("Matomo Site ID 1: Matomo refused the token (HTTP 401)", contents)
+
+    def test_connection_spam_prevention_unknown(self):
+        # Without super user access, Matomo 6 blocks cloud networks by default.
+        contents = self.connection_messages()
+
+        self.assertIn(
+            "tracking spam prevention settings, that needs a super user", contents
+        )
+
+        self.matomo.version = "5.14.3"
+        self.assertNotIn("spam prevention", self.connection_messages())
+
+    def test_connection_spam_prevention_blocks_crawlers(self):
+        self.matomo.spam_prevention = {
+            "block_clouds": True,
+            "cloud_blocking_mode": "default",
+            "max_actions_allowed": 100,
+        }
+
+        contents = self.connection_messages()
+
+        self.assertIn("Matomo blocks tracking requests from cloud networks", contents)
+        self.assertIn("Block traffic requests from Cloud provider IP ranges", contents)
+        self.assertIn("Block tracking requests from Cloud hosting providers", contents)
+        self.assertIn("with more than 100 actions", contents)
+
+    def test_connection_spam_prevention_lets_crawlers_through(self):
+        self.matomo.spam_prevention = {
+            "block_clouds": False,
+            "cloud_blocking_mode": "off",
+            "max_actions_allowed": 0,
+        }
+
+        contents = self.connection_messages()
+
+        self.assertIn(
+            "tracking spam prevention does not block AI crawlers",
+            contents,
+        )
+
+    def test_connection_without_spam_prevention(self):
+        # Matomo 5 without the TrackingSpamPrevention plugin.
+        self.matomo.version = "5.14.3"
+        self.matomo.spam_prevention = {}
+
+        self.assertNotIn("spam prevention", self.connection_messages())
+
+    def test_connection_without_bot_site(self):
+        registry = getUtility(IRegistry)
+        registry["matomoaitracker.matomo_bot_site_id"] = None
+        transaction.commit()
+
+        contents = self.connection_messages()
+
+        self.assertIn("Matomo Site ID 1: Site 1", contents)
+        self.assertNotIn(
+            "AI bots Site ID", contents.replace("Matomo AI bots Site ID", "")
+        )
+        self.assertNotIn("spam prevention", contents)
+        self.assertEqual([request["idsite"] for request in self.matomo.tracked], ["1"])
+
+    def connection_messages(self):
+        """Click Test connection, return the page."""
+        self.open()
+        self.browser.getControl("Test connection").click()
+        return self.browser.contents or ""
 
     def test_connection_problems(self):
         api.portal.set_registry_record("matomoaitracker.matomo_bot_site_id", 9)

@@ -12,6 +12,19 @@ import time
 ALL_BOTS = [(bot, category) for category, bots in BOTS.items() for bot in bots]
 # AI chatbots that a real Matomo stores under another name.
 MATOMO_CHATBOT_NAMES = {"Google-GeminiNotebook": "Google-NotebookLM"}
+# AI agents as Matomo's AIAgents plugin names them.
+MATOMO_AI_AGENTS = {"Agent-NovaAct": "NovaAct", "chatgpt.com": "ChatGPT"}
+CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0.0.0 Safari/537.36"
+# Web Bot Auth headers as ChatGPT's agent sends them.  Neither Varnish nor
+# Matomo checks the signature.
+SIGNED = {
+    "Signature": "sig1=:c2lnbmF0dXJl:",
+    "Signature-Input": (
+        'sig1=("@authority" "signature-agent");created=1791100000;'
+        'keyid="test";tag="web-bot-auth"'
+    ),
+    "Signature-Agent": '"https://chatgpt.com"',
+}
 
 
 @pytest.fixture(scope="module")
@@ -42,6 +55,21 @@ def test_bot_is_tracked(stack, bot_requests, bot, category):
         # Matomo detected the AI chatbot from the User-Agent Plone sent.
         [chatbot] = [record for record in tracked if record["mode"] == "chatbot"]
         assert chatbot["bot"] == MATOMO_CHATBOT_NAMES.get(bot, bot)
+    if stack.matomo.real and category == "agent":
+        assert stack.matomo.ai_agents(bot_requests[bot]) == [MATOMO_AI_AGENTS[bot]]
+
+
+def test_signed_agent_is_tracked(stack, caching_policy):
+    marker = new_marker()
+
+    stack.get(marker, user_agent=CHROME, headers=SIGNED)
+
+    tracked = stack.wait_tracked(marker, 1)
+    assert stack.summary(tracked) == stack.expected("agent")
+    assert tracked[0]["bot"] == "chatgpt.com"
+    if stack.matomo.real:
+        # Matomo's AI agent reports know it from the signature headers.
+        assert stack.matomo.ai_agents(marker) == ["ChatGPT"]
 
 
 def test_user_agent_match_is_case_insensitive(stack, caching_policy):
@@ -103,8 +131,14 @@ def test_chatbot_request_details(stack, caching_policy):
         ("", {}),
         # A browser cannot make itself count as a bot.
         (BROWSER, {"X-AI-Bot": "user"}),
+        (BROWSER, {"Signature": "sig1=:c2ln:"}),
     ],
-    ids=["browser", "no user agent", "browser sending X-AI-Bot"],
+    ids=[
+        "browser",
+        "no user agent",
+        "browser sending X-AI-Bot",
+        "signature without Signature-Agent",
+    ],
 )
 def test_not_tracked(stack, caching_policy, user_agent, headers):
     marker = new_marker()

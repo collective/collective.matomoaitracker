@@ -66,6 +66,30 @@ class TestToEvent:
         assert "bytes" not in event
         assert "content_type" not in event
 
+    def test_web_bot_auth_headers(self):
+        event = to_event(
+            log_line(
+                user_agent="Mozilla/5.0 Chrome/140.0",
+                category="agent",
+                signature="sig1=:abc=:",
+                signature_input='sig1=("@authority");tag="web-bot-auth"',
+                signature_agent='"https://chatgpt.com"',
+            )
+        )
+
+        assert event is not None
+        assert event["signature"] == "sig1=:abc=:"
+        assert event["signature_input"] == 'sig1=("@authority");tag="web-bot-auth"'
+        assert event["signature_agent"] == '"https://chatgpt.com"'
+
+    def test_no_web_bot_auth_headers(self):
+        event = to_event(log_line(signature="", signature_input="", signature_agent=""))
+
+        assert event is not None
+        assert "signature" not in event
+        assert "signature_input" not in event
+        assert "signature_agent" not in event
+
     def test_scheme(self):
         event = to_event(log_line(), scheme="http")
 

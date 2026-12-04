@@ -1,0 +1,1 @@
+Test connection shows Matomo's error message also when Matomo answers it with HTTP 401, as Matomo 5 and 6 do. The tracking status reports HTTP 401 and 403 from Matomo as a refused token, and the log no longer shows `None` for the rejected requests of Matomo 6.

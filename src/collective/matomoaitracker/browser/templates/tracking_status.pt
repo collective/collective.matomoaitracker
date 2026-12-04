@@ -52,9 +52,16 @@
       <dt class="col-sm-4"
           i18n:translate=""
       >Rejected by Matomo</dt>
-      <dd class="col-sm-8"
-          tal:content="status/rejected"
-      ></dd>
+      <dd class="col-sm-8">
+        <span tal:replace="status/rejected"></span>
+        <span class="text-muted small"
+              tal:condition="status/rejected"
+              i18n:translate=""
+        >
+          Without Write access, the token cannot track the time and client IP
+          of requests: check it with Test connection.
+        </span>
+      </dd>
       <dt class="col-sm-4"
           i18n:translate=""
       >Not tracked</dt>

@@ -80,6 +80,10 @@ def to_event(line, scheme="https"):
         "duration_ms": round(duration_us / 1000) if duration_us is not None else None,
         "cache": data.get("handling") or None,
         "content_type": data.get("content_type") or None,
+        # Web Bot Auth headers of signed AI agents.
+        "signature": data.get("signature") or None,
+        "signature_input": data.get("signature_input") or None,
+        "signature_agent": data.get("signature_agent") or None,
     }
     return {key: value for key, value in event.items() if value is not None}
 

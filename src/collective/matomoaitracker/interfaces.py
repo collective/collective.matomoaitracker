@@ -1,4 +1,5 @@
 from collective.matomoaitracker import _
+from collective.matomoaitracker.bots import AGENT
 from collective.matomoaitracker.bots import SEARCH
 from collective.matomoaitracker.bots import TRAINING
 from collective.matomoaitracker.bots import USER
@@ -33,6 +34,7 @@ def bot_categories(context):
         SimpleTerm(USER, title=_("AI assistants fetching a page for a user")),
         SimpleTerm(SEARCH, title=_("AI search crawlers")),
         SimpleTerm(TRAINING, title=_("AI training crawlers")),
+        SimpleTerm(AGENT, title=_("AI agents browsing with a real browser")),
     ])
 
 
@@ -88,10 +90,11 @@ class IMatomoAITrackingControlPanel(Interface):  # pyright: ignore[reportGeneral
     matomo_token_auth = schema.Password(
         title=_("Matomo token"),
         description=_(
-            "An auth token of a Matomo user with write access to the sites, "
-            "created in Matomo under Personal, Security. Matomo needs it for "
-            "the time and client IP of the requests. The stored token is not "
-            "shown: leave the field empty to keep it."
+            "An auth token of a Matomo user with Write access to the sites, "
+            "created in Matomo under Personal, Security, with Write or Inherit "
+            "access. Matomo needs it for the time and client IP of the "
+            "requests. The stored token is not shown: leave the field empty "
+            "to keep it."
         ),
         default="",
         required=False,
@@ -134,7 +137,7 @@ class IMatomoAITrackingControlPanel(Interface):  # pyright: ignore[reportGeneral
         value_type=schema.Choice(  # pyright: ignore[reportArgumentType]
             vocabulary="collective.matomoaitracker.BotCategories"
         ),
-        default=[USER, SEARCH, TRAINING],
+        default=[USER, SEARCH, TRAINING, AGENT],
         missing_value=[],
         required=False,
     )

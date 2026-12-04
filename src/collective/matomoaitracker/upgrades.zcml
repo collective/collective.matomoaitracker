@@ -11,4 +11,12 @@
       import_steps="plone.app.registry rolemap"
       />
 
+  <genericsetup:upgradeStep
+      title="Track AI agents in the AI bots site when it tracks all categories"
+      profile="collective.matomoaitracker:default"
+      source="1001"
+      destination="1002"
+      handler=".upgrades.add_agent_category"
+      />
+
 </configure>
