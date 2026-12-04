@@ -4,6 +4,8 @@ from plone import api
 from plone.registry.interfaces import IRegistry
 from zope.component import getUtility
 
+import pytest
+
 
 PROFILE = f"{PACKAGE_NAME}:default"
 NEW_RECORDS = (
@@ -32,7 +34,7 @@ def test_upgrade_1000_to_1001(portal):
 
     setup.upgradeProfile(PROFILE)
 
-    assert setup.getLastVersionForProfile(PROFILE) == ("1001",)
+    assert setup.getLastVersionForProfile(PROFILE) == ("1002",)
     for name in NEW_RECORDS:
         assert name in registry.records
     assert api.portal.get_registry_record("matomoaitracker.matomo_site_id") == 7
@@ -42,7 +44,7 @@ def test_upgrade_1000_to_1001(portal):
     assert api.portal.get_registry_record("matomoaitracker.matomo_tracking_enabled")
     assert api.portal.get_registry_record(
         "matomoaitracker.matomo_bot_site_categories"
-    ) == ["user", "search", "training"]
+    ) == ["user", "search", "training", "agent"]
     assert "Matomo AI Tracker" in {
         role["name"]
         for role in portal.rolesOfPermission(
@@ -50,3 +52,28 @@ def test_upgrade_1000_to_1001(portal):
         )
         if role["selected"]
     }
+
+
+CATEGORIES = "matomoaitracker.matomo_bot_site_categories"
+
+
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        (["user", "search", "training"], ["user", "search", "training", "agent"]),
+        (["training", "user", "search"], ["training", "user", "search", "agent"]),
+        # A site that chose some categories keeps its choice.
+        (["search"], ["search"]),
+        ([], []),
+    ],
+)
+def test_upgrade_1001_to_1002(portal, before, after):
+    """AI agents are tracked in the AI bots site when it tracks all categories."""
+    api.portal.set_registry_record(CATEGORIES, before)
+    setup = portal.portal_setup
+    setup.setLastVersionForProfile(PROFILE, "1001")
+
+    setup.upgradeProfile(PROFILE)
+
+    assert setup.getLastVersionForProfile(PROFILE) == ("1002",)
+    assert api.portal.get_registry_record(CATEGORIES) == after

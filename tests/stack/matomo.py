@@ -152,6 +152,20 @@ class RealMatomo:
             for row in rows
         ]
 
+    def ai_agents(self, marker):
+        """The AI agents Matomo detected in the visits of the AI bots site."""
+        if not marker.isalnum():
+            raise ValueError(f"Not a marker: {marker!r}")
+        rows = self.sql(
+            # The marker is checked above.
+            "SELECT DISTINCT JSON_OBJECT('agent', v.ai_agent_name)"  # noqa: S608
+            " FROM matomo_log_visit v"
+            " JOIN matomo_log_link_visit_action l ON l.idvisit = v.idvisit"
+            " JOIN matomo_log_action a ON a.idaction = l.idaction_url"
+            f" WHERE a.name LIKE '%{marker}%'"
+        )
+        return [row["agent"] for row in rows]
+
     def visits(self, marker):
         visits = self.api(
             "Live.getLastVisitsDetails",

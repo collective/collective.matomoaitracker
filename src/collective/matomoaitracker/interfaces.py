@@ -1,4 +1,5 @@
 from collective.matomoaitracker import _
+from collective.matomoaitracker.bots import AGENT
 from collective.matomoaitracker.bots import SEARCH
 from collective.matomoaitracker.bots import TRAINING
 from collective.matomoaitracker.bots import USER
@@ -33,6 +34,7 @@ def bot_categories(context):
         SimpleTerm(USER, title=_("AI assistants fetching a page for a user")),
         SimpleTerm(SEARCH, title=_("AI search crawlers")),
         SimpleTerm(TRAINING, title=_("AI training crawlers")),
+        SimpleTerm(AGENT, title=_("AI agents browsing with a real browser")),
     ])
 
 
@@ -135,7 +137,7 @@ class IMatomoAITrackingControlPanel(Interface):  # pyright: ignore[reportGeneral
         value_type=schema.Choice(  # pyright: ignore[reportArgumentType]
             vocabulary="collective.matomoaitracker.BotCategories"
         ),
-        default=[USER, SEARCH, TRAINING],
+        default=[USER, SEARCH, TRAINING, AGENT],
         missing_value=[],
         required=False,
     )

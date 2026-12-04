@@ -1,6 +1,7 @@
 """Receive AI bot requests from the shipper and forward them to Matomo."""
 
 from collective.matomoaitracker import logger
+from collective.matomoaitracker.bots import AGENT
 from collective.matomoaitracker.bots import CATEGORIES
 from collective.matomoaitracker.bots import classify
 from collective.matomoaitracker.bots import USER
@@ -29,6 +30,14 @@ MAX_URL_LENGTH = 4096
 MAX_USER_AGENT_LENGTH = 1024
 MATOMO_TIMEOUT = 30
 MAX_CONTENT_TYPE_LENGTH = 255
+MAX_SIGNATURE_LENGTH = 2048
+# Web Bot Auth headers of signed AI agents, and the tracking parameters in
+# which Matomo's AIAgents plugin (Matomo 5.14+) expects them.
+SIGNATURE_PARAMETERS = {
+    "signature": "ai_s",
+    "signature_input": "ai_si",
+    "signature_agent": "ai_sa",
+}
 # Sent as `source` with requests for Matomo's AI Chatbots report, like
 # Matomo's own trackers send "wordpress" or "Cloudflare".
 SOURCE = "Varnish"
@@ -143,11 +152,15 @@ class MatomoAIChatbotTrackingView(BrowserView):
     - ``ip``, ``referrer``, ``status``, ``bytes``, ``duration_ms``,
       ``content_type`` and ``cache`` (how Varnish handled it: hit, miss,
       pass, ...): optional
+    - ``signature``, ``signature_input`` and ``signature_agent``: the Web Bot
+      Auth headers of signed AI agents, optional
 
     AI assistants (category ``user``) are tracked in Matomo's AI Chatbots
     report of the Matomo site.  When an AI bots site is configured, every AI
     bot request is also tracked there as a visit, with the bot category,
-    cache status and bot name as custom dimensions.
+    cache status and bot name as custom dimensions.  AI agents browsing with
+    a real browser (category ``agent``) are only tracked there, with their
+    Web Bot Auth headers for Matomo's AI agent reports.
 
     Requests for excluded URLs (the resources of pages) are not tracked.
     Documents, like PDFs, are tracked as downloads.
@@ -233,10 +246,7 @@ class MatomoAIChatbotTrackingView(BrowserView):
         path = urlparse(event["url"]).path
         if any(pattern.search(path) for pattern in settings["excluded_urls"]):
             return []
-        bot = classify(event["user_agent"])
-        if bot is None:
-            return []
-        bot_name, category = bot
+        category = event["bot"][1]
         common = {
             "rec": "1",
             "send_image": "0",
@@ -263,21 +273,30 @@ class MatomoAIChatbotTrackingView(BrowserView):
             params.update({k: v for k, v in optional.items() if v is not None})
             requests.append(params)
         if settings["bot_site_id"] and category in settings["bot_site_categories"]:
-            params = {**common, "idsite": settings["bot_site_id"], "bots": "1"}
-            optional = {
-                "cip": event.get("ip"),
-                "urlref": event.get("referrer"),
-                "pf_srv": event.get("duration_ms"),
-            }
-            if settings["dimension_category"]:
-                optional[f"dimension{settings['dimension_category']}"] = category
-            if settings["dimension_cache"]:
-                optional[f"dimension{settings['dimension_cache']}"] = event.get("cache")
-            if settings["dimension_bot"]:
-                optional[f"dimension{settings['dimension_bot']}"] = bot_name
-            params.update({k: v for k, v in optional.items() if v is not None})
-            requests.append(params)
+            requests.append(self.bot_site_params(common, event, settings))
         return ["?" + urlencode(params) for params in requests]
+
+    def bot_site_params(self, common, event, settings):
+        """Return the parameters of a visit in the AI bots site."""
+        bot_name, category = event["bot"]
+        params = {**common, "idsite": settings["bot_site_id"], "bots": "1"}
+        optional = {
+            "cip": event.get("ip"),
+            "urlref": event.get("referrer"),
+            "pf_srv": event.get("duration_ms"),
+        }
+        if settings["dimension_category"]:
+            optional[f"dimension{settings['dimension_category']}"] = category
+        if settings["dimension_cache"]:
+            optional[f"dimension{settings['dimension_cache']}"] = event.get("cache")
+        if settings["dimension_bot"]:
+            optional[f"dimension{settings['dimension_bot']}"] = bot_name
+        if category == AGENT:
+            # For Matomo's AI agent reports (AIAgents, Matomo 5.14+).
+            for name, parameter in SIGNATURE_PARAMETERS.items():
+                optional[parameter] = event.get(name)
+        params.update({k: v for k, v in optional.items() if v is not None})
+        return params
 
     def validate(self, event):
         """Return the event with checked values, or None when invalid."""
@@ -294,7 +313,6 @@ class MatomoAIChatbotTrackingView(BrowserView):
             or not isinstance(timestamp, int)
             or isinstance(timestamp, bool)
             or timestamp <= 0
-            or classify(user_agent) is None
         ):
             return None
         try:
@@ -304,12 +322,17 @@ class MatomoAIChatbotTrackingView(BrowserView):
             return None
         if parsed_url.scheme not in {"http", "https"} or not parsed_url.hostname:
             return None
+        optional = self.optional_values(event)
+        bot = classify(user_agent, optional.get("signature_agent"))
+        if bot is None:
+            return None
 
         return {
             "url": url,
             "user_agent": user_agent,
             "time": timestamp,
-            **self.optional_values(event),
+            "bot": bot,
+            **optional,
         }
 
     def optional_values(self, event):
@@ -343,6 +366,10 @@ class MatomoAIChatbotTrackingView(BrowserView):
             and len(content_type) <= MAX_CONTENT_TYPE_LENGTH
         ):
             values["content_type"] = content_type
+        for name in SIGNATURE_PARAMETERS:
+            value = event.get(name)
+            if isinstance(value, str) and 0 < len(value) <= MAX_SIGNATURE_LENGTH:
+                values[name] = value
         return values
 
     def send(self, settings, matomo_requests):

@@ -3,7 +3,7 @@ varnishtest "collective.matomoaitracker: AI bot classification and varnishncsa f
 # Run with `make varnish-test`.  ${testdir} is varnish/tests, the format file
 # is mounted next to it in varnishncsa/.
 
-server s1 -repeat 6 -keepalive {
+server s1 -repeat 8 -keepalive {
     rxreq
     # The classification never reaches the backend.
     expect req.http.X-AI-Bot == <undef>
@@ -52,6 +52,17 @@ client c1 {
     txreq -url "/both" -hdr "User-Agent: OAI-SearchBot GPTBot"
     rxresp
 
+    # AI agents browsing with a real browser: signed (Web Bot Auth), or known
+    # by their User-Agent.
+    txreq -url "/signed" -hdr "User-Agent: Mozilla/5.0 Chrome/140.0" \
+        -hdr "Signature: sig1=:c2ln:" \
+        -hdr {Signature-Input: sig1=("@authority");tag="web-bot-auth"} \
+        -hdr {Signature-Agent: "https://chatgpt.com"}
+    rxresp
+
+    txreq -url "/novaact" -hdr "User-Agent: Mozilla/5.0 Chrome/140.0 Agent-NovaAct/1.0"
+    rxresp
+
     # The tracking endpoint is not public.
     txreq -url "/@@matomoaitracker" -hdr "User-Agent: GPTBot/1.1"
     rxresp
@@ -65,7 +76,7 @@ shell {
     cat ${tmpdir}/ai-bots.log
 
     # Every bot request once, the browser not.
-    test "$(grep -c . ${tmpdir}/ai-bots.log)" -eq 7
+    test "$(grep -c . ${tmpdir}/ai-bots.log)" -eq 9
     ! grep -q '/browser' ${tmpdir}/ai-bots.log
 
     grep -q '"url": "/user?q=1", "status": "200", .*"handling": "miss", "category": "user"' ${tmpdir}/ai-bots.log
@@ -76,5 +87,7 @@ shell {
     grep -q '"user_agent": "ClaudeBot \\"quoted\\""' ${tmpdir}/ai-bots.log
     grep -q '"url": "/both", .*"category": "search"' ${tmpdir}/ai-bots.log
     grep -q '"url": "/@@matomoaitracker", "status": "404"' ${tmpdir}/ai-bots.log
+    grep -q '"url": "/signed", .*"category": "agent", .*"signature": "sig1=:c2ln:", "signature_input": "sig1=(\\"@authority\\");tag=\\"web-bot-auth\\"", "signature_agent": "\\"https://chatgpt.com\\""' ${tmpdir}/ai-bots.log
+    grep -q '"url": "/novaact", .*"category": "agent", .*"signature": "", "signature_input": "", "signature_agent": ""' ${tmpdir}/ai-bots.log
     grep -qE '^."time": "[0-9]+", "client_ip": "127\.0\.0\.1", ' ${tmpdir}/ai-bots.log
 }

@@ -13,6 +13,8 @@ A Plone addon for server-side tracking of AI chatbot requests in Matomo.
   visit in a separate Matomo site, with the bot category, the cache status and the bot
   name as custom dimensions. Matomo's AI Assistants reports leave crawlers out; this
   site shows which crawlers cause load peaks, and how much of it reached Plone.
+- Tracks AI agents that browse with a real browser, like ChatGPT's agent, in that site
+  too, for Matomo's AI agent reports.
 - Only tracks pages and documents, not the images, styles and scripts of pages: the
   excluded URLs can be changed in the control panel.
 - Tracks documents, like PDFs, as downloads.
@@ -39,12 +41,13 @@ Matomo <── bulk tracking API ── Plone @@matomoaitracker <── shipper 
 ```
 
 1. [`varnish/matomoaitracker.vcl`](../../../varnish/matomoaitracker.vcl) classifies the
-   User-Agent in `vcl_recv` as `user`, `search` or `training`, and logs it with
+   request in `vcl_recv` as `user`, `search`, `training` or `agent`, and logs it with
    `std.log("ai-bot:<category>")`. A log record cannot be faked by clients, unlike a
-   request header.
+   request header. See [AI agents](#ai-agents-) for `agent`.
 2. varnishncsa writes every logged AI bot request as a JSON line, with time, client IP,
    URL, status, size, content type, duration, cache status (`Varnish:handling`),
-   User-Agent and referrer ([`varnishncsa/ai-bots.format`](../../../varnishncsa/ai-bots.format)).
+   User-Agent, referrer and the Web Bot Auth headers
+   ([`varnishncsa/ai-bots.format`](../../../varnishncsa/ai-bots.format)).
 3. The shipper ([`shipper/matomo_ai_shipper.py`](../../../shipper/matomo_ai_shipper.py),
    standard library only) follows that file and POSTs batches to `@@matomoaitracker`.
    It keeps its position in a small state file and only moves forward once Plone
@@ -60,7 +63,28 @@ Matomo <── bulk tracking API ── Plone @@matomoaitracker <── shipper 
      assistants there.
    - every category, when an AI bots site is configured: as a visit (`bots=1`) with the
      client IP, referrer, duration (Matomo's Performance report), and the custom
-     dimensions.
+     dimensions. `agent` requests also get their Web Bot Auth headers as `ai_s`, `ai_si`
+     and `ai_sa`.
+
+### AI agents 🤖
+
+AI agents that browse with a real browser for a user, like ChatGPT's agent, send a
+browser User-Agent. Varnish knows them as `agent` by:
+
+- a `Signature-Agent` header: these agents sign their requests with
+  [Web Bot Auth](https://datatracker.ietf.org/wg/webbotauth/about/) (`Signature`,
+  `Signature-Input` and `Signature-Agent`). The bot name is the host name in
+  `Signature-Agent`, like `chatgpt.com`.
+- their User-Agent, for agents that mark it, like Amazon Nova Act (`Agent-NovaAct`).
+
+Bots known by their User-Agent keep their category when they also sign their requests.
+Agents are only tracked in the AI bots site. Matomo 5.14 and later show them in their
+AI agent reports (*Visitors* > *AI Agents*) of that site: ChatGPT by its Web Bot Auth
+headers, which Plone passes on, and Nova Act by its User-Agent.
+
+Neither Varnish nor Matomo checks the signature, they only look at the headers. Like a
+User-Agent, anyone can send them: a browser that sends a `Signature-Agent` header is
+tracked as an AI agent.
 
 ## Configuration 🔧
 
@@ -79,8 +103,9 @@ In the **Matomo AI Chatbot Tracking** control panel:
   ID here, and **Test connection** reports it when it was set otherwise. There is no
   default: site IDs belong to the Matomo installation, and another ID may be another
   website there.
-- **Categories tracked in the AI bots site**: AI assistants, search crawlers and
-  training crawlers, all by default.
+- **Categories tracked in the AI bots site**: AI assistants, search crawlers, training
+  crawlers and AI agents, all by default. Updating from version 1.0 adds AI agents when
+  all other categories were chosen.
 - **Bot category dimension ID**, **Cache status dimension ID** and **Bot name dimension
   ID** (optional): custom dimensions of the AI bots site, create them in Matomo first.
   Action scope works best: a crawler's requests are grouped in a few long visits.

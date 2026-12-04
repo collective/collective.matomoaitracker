@@ -1,8 +1,11 @@
 """Known AI bots and their category.
 
-``varnish/varnish.vcl`` classifies requests with the same lists; a test checks
-that both stay in sync.
+``varnish/matomoaitracker.vcl`` classifies requests with the same lists; a test
+checks that both stay in sync.
 """
+
+import re
+
 
 # Fetches a page on behalf of a user asking an AI assistant something.
 USER = "user"
@@ -10,8 +13,11 @@ USER = "user"
 SEARCH = "search"
 # Crawls for training data.
 TRAINING = "training"
+# Browses with a real browser for a user, with a browser User-Agent.  Known by
+# its User-Agent, or by the Signature-Agent header of Web Bot Auth.
+AGENT = "agent"
 
-CATEGORIES = (USER, SEARCH, TRAINING)
+CATEGORIES = (USER, SEARCH, TRAINING, AGENT)
 
 BOTS = {
     USER: (
@@ -42,19 +48,31 @@ BOTS = {
         "AI2Bot",
         "Diffbot",
     ),
+    AGENT: (
+        # Amazon Nova Act appends " Agent-NovaAct/<version>" to a browser's.
+        "Agent-NovaAct",
+    ),
 }
 
+# Bot name of signed agents whose Signature-Agent has no host name.
+SIGNED_AGENT = "Signed agent"
+# The host name in the URL of a Signature-Agent, like "https://chatgpt.com".
+SIGNATURE_AGENT_HOST = re.compile(r"https?://([a-z0-9.-]{1,253})", re.IGNORECASE)
 
-def classify(user_agent):
-    """Return ``(bot_name, category)`` for a User-Agent, or ``None``.
+
+def classify(user_agent, signature_agent=None):
+    """Return ``(bot_name, category)`` for a request, or ``None``.
 
     Categories are checked in the order of ``CATEGORIES``, like the VCL does.
+    Other requests with a Signature-Agent header are signed agents: their bot
+    name is the host name in it, like ``chatgpt.com``.
     """
-    if not user_agent:
-        return None
-    lowered = user_agent.lower()
+    lowered = (user_agent or "").lower()
     for category in CATEGORIES:
         for name in BOTS[category]:
             if name.lower() in lowered:
                 return name, category
+    if signature_agent:
+        host = SIGNATURE_AGENT_HOST.search(signature_agent)
+        return (host.group(1).lower() if host else SIGNED_AGENT), AGENT
     return None
