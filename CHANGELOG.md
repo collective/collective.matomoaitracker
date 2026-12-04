@@ -9,6 +9,24 @@
 
 <!-- towncrier release notes start -->
 
+## 1.1.0 (2026-12-04)
+
+
+### Feature
+
+- Test connection checks that the token can track the time and client IP of the requests, and whether Matomo's tracking spam prevention blocks AI crawlers: Matomo 6 blocks cloud networks by default. It shows the Matomo version, and warnings next to errors. [#8](https://github.com/collective/collective.matomoaitracker/issues/8)
+- Track AI agents that browse with a real browser, like ChatGPT's agent, in the AI bots site as the new category `agent`: Varnish knows them by their Web Bot Auth `Signature-Agent` header or their User-Agent (Amazon Nova Act), and Plone passes the Web Bot Auth headers on for Matomo's AI agent reports. The changed `varnish/matomoaitracker.vcl` and `varnishncsa/ai-bots.format` need to be deployed with the shipper; sites tracking all categories in the AI bots site get the new one with the upgrade step. [#9](https://github.com/collective/collective.matomoaitracker/issues/9)
+
+
+### Bugfix
+
+- Test connection shows Matomo's error message also when Matomo answers it with HTTP 401, as Matomo 5 and 6 do. The tracking status reports HTTP 401 and 403 from Matomo as a refused token, and the log no longer shows `None` for the rejected requests of Matomo 6. [#8](https://github.com/collective/collective.matomoaitracker/issues/8)
+
+
+### Documentation
+
+- Matomo 6: create the token with Write or Inherit access, and switch off the cloud blocking of tracking spam prevention for the AI bots site. Tested with Matomo 5.14 and 6.0. [#8](https://github.com/collective/collective.matomoaitracker/issues/8)
+
 ## 1.1.0a1 (2026-12-04)
 
 
