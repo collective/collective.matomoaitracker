@@ -9,6 +9,13 @@
 
 <!-- towncrier release notes start -->
 
+## 1.1.0a1 (2026-12-04)
+
+
+### Tests
+
+- The stack tests also run against a real Matomo: `make stack-start stack-test MATOMO_VERSION=<X.Y>`. CI runs them with Matomo 5.14 and 6.0. [#7](https://github.com/collective/collective.matomoaitracker/issues/7)
+
 ## 1.0.0 (2026-12-03)
 
 

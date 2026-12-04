@@ -1,1 +1,0 @@
-The stack tests also run against a real Matomo: `make stack-start stack-test MATOMO_VERSION=<X.Y>`. CI runs them with Matomo 5.14 and 6.0.
