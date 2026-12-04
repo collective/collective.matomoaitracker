@@ -186,9 +186,15 @@ match the add-on's.
 
 With [plone-varnish](https://github.com/zestsoftware/plone-varnish) you need no copy:
 since 1.2.0 its image has the file as `/etc/varnish/matomoaitracker.vcl`, unchanged, and
-names the release it comes from in the label `io.github.collective.matomoaitracker.version`.
-Use the plone-varnish release with this add-on's release in that label, see its
-changelog.
+names the release it comes from in the label `io.github.collective.matomoaitracker.version`:
+
+| collective.matomoaitracker | plone-varnish |
+| --- | --- |
+| 1.1.0 | 1.2.3 or later |
+| 1.0.0 | 1.2.0 to 1.2.2 |
+
+With an older plone-varnish, 1.1.0 still tracks the other AI bots, but not AI agents:
+their requests are not logged as `agent`.
 
 ## Docker images 🐳
 

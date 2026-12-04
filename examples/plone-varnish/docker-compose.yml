@@ -53,12 +53,12 @@ services:
         ipv4_address: 172.31.235.10
 
   varnish:
-    image: ghcr.io/zestsoftware/plone-varnish:1.1
+    image: ghcr.io/zestsoftware/plone-varnish:1.2
     volumes:
       - ./default.vcl:/etc/varnish/default.vcl:ro
       # The add-on's VCL of this checkout.  In a project leave this out: plone-varnish
-      # 1.2.0 and later has it, use the release with the add-on's release in its label
-      # io.github.collective.matomoaitracker.version.
+      # 1.2.0 and later has it, see the add-on's README for the release that ships the
+      # add-on's release (label io.github.collective.matomoaitracker.version).
       - ../../varnish/matomoaitracker.vcl:/etc/varnish/matomoaitracker.vcl:ro
       # Shared memory log, read by varnishncsa.
       - varnish-workdir:/var/lib/varnish/varnishd
