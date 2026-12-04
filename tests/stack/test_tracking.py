@@ -10,6 +10,8 @@ import time
 
 
 ALL_BOTS = [(bot, category) for category, bots in BOTS.items() for bot in bots]
+# AI chatbots that a real Matomo stores under another name.
+MATOMO_CHATBOT_NAMES = {"Google-GeminiNotebook": "Google-NotebookLM"}
 
 
 @pytest.fixture(scope="module")
@@ -34,10 +36,12 @@ def test_bot_is_tracked(stack, bot_requests, bot, category):
     tracked = stack.wait_tracked(bot_requests[bot], len(stack.expected(category)))
 
     assert stack.summary(tracked) == stack.expected(category)
-    for request in tracked:
-        assert request["ua"] == f"Mozilla/5.0 (compatible; {bot}/1.0)"
-    [visit] = [request for request in tracked if request.get("bots") == "1"]
-    assert stack.bot_name(visit) == bot
+    [visit] = [record for record in tracked if record["mode"] == "visit"]
+    assert visit["bot"] == bot
+    if stack.matomo.real and category == "user":
+        # Matomo detected the AI chatbot from the User-Agent Plone sent.
+        [chatbot] = [record for record in tracked if record["mode"] == "chatbot"]
+        assert chatbot["bot"] == MATOMO_CHATBOT_NAMES.get(bot, bot)
 
 
 def test_user_agent_match_is_case_insensitive(stack, caching_policy):
@@ -70,13 +74,26 @@ def test_tracked_url_and_time(stack, caching_policy):
         user_agent="GPTBot/1.1",
     )
 
-    [request] = stack.wait_tracked(marker, 1)
+    [record] = stack.wait_tracked(marker, 1)
     # MATOMO_AI_SCHEME of the shipper in docker-compose.yml.
-    assert request["url"] == (
+    assert record["url"] == (
         f"http://localhost:{stack.varnish_port}/some/page?marker={marker}"
     )
     # The time of the request, not of shipping it.
-    assert int(sent) <= int(request["cdt"]) <= sent + 2
+    assert int(sent) <= record["time"] <= sent + 2
+
+
+def test_chatbot_request_details(stack, caching_policy):
+    marker = new_marker()
+
+    response = stack.get(marker, user_agent="Claude-User/1.0")
+
+    tracked = stack.wait_tracked(marker, 2)
+    [chatbot] = [record for record in tracked if record["mode"] == "chatbot"]
+    assert chatbot["source"] == "Varnish"
+    assert chatbot["http_status"] == response.status
+    assert chatbot["bytes"] > 0
+    assert chatbot["duration"] is not None
 
 
 @pytest.mark.parametrize(
@@ -133,10 +150,9 @@ def test_documents_are_tracked_as_downloads(stack, caching_policy, pdf_file):
     tracked = stack.wait_tracked(marker, 2)
     assert stack.summary(tracked) == stack.expected("user")
     url = f"{stack.varnish_url}{pdf_file}?marker={marker}"
-    for request in tracked:
-        assert request["download"] == url
-    [chatbot] = [request for request in tracked if request.get("recMode") == "1"]
-    assert chatbot["source"] == "Varnish"
+    for record in tracked:
+        assert record["download"]
+        assert record["url"] == url
 
 
 def test_pages_are_not_downloads(stack, caching_policy):
@@ -144,8 +160,8 @@ def test_pages_are_not_downloads(stack, caching_policy):
 
     stack.get(marker, user_agent="GPTBot/1.1")
 
-    [request] = stack.wait_tracked(marker, 1)
-    assert "download" not in request
+    [record] = stack.wait_tracked(marker, 1)
+    assert not record["download"]
 
 
 @pytest.mark.parametrize(

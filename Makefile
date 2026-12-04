@@ -80,15 +80,25 @@ install: $(VENV_FOLDER) config stack-build ## Install Plone and dependencies, an
 
 # Docker stack: Varnish (8001) -> Nginx VirtualHostMonster (8002) -> Plone (8003)
 # Tracking: varnishncsa -> shipper -> Plone -> Matomo (fake Matomo on 8004)
+# With MATOMO_VERSION=<X.Y> a real Matomo of that version replaces the fake
+# one, see docker-compose.matomo.yml.
+ifdef MATOMO_VERSION
+export MATOMO_VERSION
+export COMPOSE_FILE := docker-compose.yml:docker-compose.matomo.yml
+endif
+
 .PHONY: stack-build
 stack-build: ## Build the Docker images of the stack
 	@echo "$(GREEN)==> Build Docker stack$(RESET)"
 	@docker compose build
 
 .PHONY: stack-start
-stack-start: ## Start the Docker stack, Varnish on localhost:8001
+stack-start: ## Start the Docker stack, Varnish on localhost:8001 (MATOMO_VERSION=<X.Y> for a real Matomo)
 	@echo "$(GREEN)==> Start Docker stack$(RESET)"
 	@docker compose up -d
+ifdef MATOMO_VERSION
+	@uv run --no-project python -I scripts/setup_matomo.py
+endif
 
 .PHONY: stack-stop
 stack-stop: ## Stop the Docker stack

@@ -1,0 +1,50 @@
+# A real Matomo instead of the fake one, for testing against Matomo 5 and 6:
+#
+#   make stack-start MATOMO_VERSION=6.0
+#   make stack-test MATOMO_VERSION=6.0
+#
+# The Makefile adds this file to COMPOSE_FILE when MATOMO_VERSION is set.
+# scripts/setup_matomo.py installs Matomo, creates the sites, the custom
+# dimensions and a token with Write access, and saves the token in Plone.
+# Remove the data (make stack-remove-data) before using another version: the
+# official image does not update the Matomo files in its volume.
+
+services:
+  plone:
+    environment:
+      MATOMO_BASE_URL: http://matomo
+      # The token is created when Matomo is installed, and saved in Plone's
+      # registry: the environment variable would override it.
+      MATOMO_AI_TOKEN_AUTH: ""
+
+  matomo:
+    build: !reset null
+    image: matomo:${MATOMO_VERSION:-6.0}
+    environment: !override
+      # Only fill in the installer's database form.
+      MATOMO_DATABASE_HOST: db
+    ports: !override
+      - "${MATOMO_PORT:-8004}:80"
+    volumes:
+      - matomo-files:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: matomo
+      MARIADB_DATABASE: matomo
+      MARIADB_USER: matomo
+      MARIADB_PASSWORD: matomo
+    volumes:
+      - matomo-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 60
+
+volumes:
+  matomo-files:
+  matomo-db:
