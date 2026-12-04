@@ -18,6 +18,12 @@ import transaction
 
 
 TIME = 1791100000
+CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0.0.0 Safari/537.36"
+SIGNED = {
+    "signature": "sig1=:c2lnbmF0dXJl:",
+    "signature_input": 'sig1=("@authority");created=1791100000;tag="web-bot-auth"',
+    "signature_agent": '"https://chatgpt.com"',
+}
 
 
 def event(**overrides):
@@ -148,6 +154,54 @@ class TrackingViewTestCase(TestCase):
         self.assertNotIn("urlref", tracked[3])
         self.assertNotIn("recMode", tracked[3])
 
+    def test_signed_agents_go_to_bot_site(self):
+        self.configure_bot_site()
+
+        status, result = self.call({"events": [event(user_agent=CHROME, **SIGNED)]})
+
+        self.assertEqual(status, 200)
+        self.assertEqual(result, {"tracked": 1, "rejected": 0, "skipped": 0})
+        [tracked] = self.matomo.tracked
+        self.assertEqual(tracked["idsite"], "2")
+        self.assertEqual(tracked["bots"], "1")
+        self.assertEqual(tracked["ua"], CHROME)
+        self.assertEqual(tracked["dimension3"], "agent")
+        self.assertEqual(tracked["dimension5"], "chatgpt.com")
+        # For Matomo's AI agent reports.
+        self.assertEqual(tracked["ai_s"], SIGNED["signature"])
+        self.assertEqual(tracked["ai_si"], SIGNED["signature_input"])
+        self.assertEqual(tracked["ai_sa"], '"https://chatgpt.com"')
+
+    def test_agents_known_by_user_agent(self):
+        self.configure_bot_site()
+        user_agent = CHROME + " Agent-NovaAct/1.0"
+
+        _status, result = self.call({"events": [event(user_agent=user_agent)]})
+
+        self.assertEqual(result, {"tracked": 1, "rejected": 0, "skipped": 0})
+        [tracked] = self.matomo.tracked
+        self.assertEqual(tracked["dimension3"], "agent")
+        self.assertEqual(tracked["dimension5"], "Agent-NovaAct")
+        self.assertNotIn("ai_sa", tracked)
+
+    def test_signed_bots_keep_their_category(self):
+        """Only agents get the signature, Matomo would count others as agents."""
+        self.configure_bot_site()
+
+        _status, result = self.call({"events": [event(**SIGNED)]})
+
+        self.assertEqual(result, {"tracked": 2, "rejected": 0, "skipped": 0})
+        self.assertEqual(self.matomo.tracked[0]["recMode"], "1")
+        self.assertEqual(self.matomo.tracked[1]["dimension3"], "user")
+        for tracked in self.matomo.tracked:
+            self.assertNotIn("ai_sa", tracked)
+
+    def test_agents_are_skipped_without_bot_site(self):
+        _status, result = self.call({"events": [event(user_agent=CHROME, **SIGNED)]})
+
+        self.assertEqual(result, {"tracked": 0, "rejected": 0, "skipped": 1})
+        self.assertEqual(self.matomo.bulk_requests, [])
+
     def test_invalid_events_are_skipped(self):
         self.configure_bot_site()
         invalid = [
@@ -159,6 +213,9 @@ class TrackingViewTestCase(TestCase):
             event(time="1791100000"),
             event(time=True),
             event(user_agent="ClaudeBot " + "x" * 2000),
+            event(user_agent=CHROME, signature_agent=""),
+            event(user_agent=CHROME, signature_agent=["https://chatgpt.com"]),
+            event(user_agent=CHROME, signature_agent="x" * 3000),
         ]
 
         status, result = self.call({"events": [*invalid, event()]})

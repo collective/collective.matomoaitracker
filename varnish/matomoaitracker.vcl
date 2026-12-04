@@ -31,6 +31,12 @@ sub matomoaitracker_recv {
         set req.http.X-AI-Bot = "search";
     } elsif (req.http.User-Agent ~ "(?i)(ClaudeBot|GPTBot|CCBot|Meta-ExternalAgent|Bytespider|Amazonbot|DeepSeekBot|cohere-ai|AI2Bot|Diffbot)") {
         set req.http.X-AI-Bot = "training";
+    } elsif (req.http.User-Agent ~ "(?i)(Agent-NovaAct)") {
+        set req.http.X-AI-Bot = "agent";
+    } elsif (req.http.Signature-Agent) {
+        # AI agents browsing with a real browser sign their requests (Web Bot
+        # Auth).  The signature is not checked, like the User-Agent.
+        set req.http.X-AI-Bot = "agent";
     }
 
     if (req.http.X-AI-Bot) {

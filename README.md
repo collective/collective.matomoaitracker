@@ -28,7 +28,8 @@ cache, without slowing them down:
 
 - Varnish classifies AI bots by User-Agent as `user` (an AI assistant fetching a page
   for a user, like Claude-User or ChatGPT-User), `search` (AI search crawlers) or
-  `training` (training data crawlers), and writes that to its log.
+  `training` (training data crawlers), and AI agents browsing with a real browser as
+  `agent`, and writes that to its log.
 - varnishncsa writes these requests to a log file, and a small shipper sends them in
   batches to Plone. When Plone or Matomo is down, tracking is delayed, not lost.
 - Plone forwards them to Matomo's bulk tracking API, with the original time of the
@@ -37,6 +38,8 @@ cache, without slowing them down:
   - `user` requests go to Matomo's **AI Chatbots** report.
   - Optionally all AI bot requests go to a separate Matomo site as visits, with the
     bot category, bot name and the Varnish cache status (hit, miss, pass) as custom dimensions.
+    AI agents browsing with a real browser, like ChatGPT's agent, are tracked there as
+    `agent`, by their Web Bot Auth headers, for Matomo's AI agent reports.
     Matomo 6 blocks crawler visits from cloud networks by default, see
     [Matomo's tracking spam prevention](src/collective/matomoaitracker/README.md#matomos-tracking-spam-prevention).
 
