@@ -1,8 +1,13 @@
 # The shipper finishes reading ai-bots.log.1 after a rotation, so that file
 # must stay uncompressed: keep delaycompress.  When the shipper is down for
 # longer than a rotation period, requests in older files are not shipped.
+#
+# maxsize keeps a flood of requests from filling the disk.  It is only checked
+# when logrotate runs, once a day by default: run it every hour, see the
+# README.
 /var/log/varnish/ai-bots.log {
     daily
+    maxsize 100M
     rotate 14
     missingok
     notifempty

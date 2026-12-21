@@ -70,6 +70,7 @@ class TrackingViewTestCase(TestCase):
     def call(self, payload, method="POST"):
         self.request.method = method
         self.request["BODY"] = payload if isinstance(payload, bytes) else dumps(payload)
+        self.request.environ["CONTENT_TYPE"] = "application/json"
         view = cast(
             Any, api.content.get_view("matomoaitracker", self.portal, self.request)
         )
@@ -514,16 +515,24 @@ class TrackingViewSecurityTestCase(TestCase):
         environment.start()
         self.addCleanup(environment.stop)
 
-    def post(self, credentials=None):
+    def post(
+        self,
+        credentials=None,
+        name="@@matomoaitracker",
+        content_type="application/json",
+        headers=(),
+    ):
         browser = Browser(self.layer["app"])
         browser.raiseHttpErrors = False
         browser.followRedirects = False
         if credentials:
             browser.addHeader("Authorization", f"Basic {credentials}")
+        for header, value in headers:
+            browser.addHeader(header, value)
         browser.post(
-            self.portal.absolute_url() + "/@@matomoaitracker",
+            f"{self.portal.absolute_url()}/{name}",
             dumps({"events": [event()]}),
-            "application/json",
+            content_type,
         )
         return browser
 
@@ -532,6 +541,45 @@ class TrackingViewSecurityTestCase(TestCase):
 
         self.assertEqual(browser.headers["Status"], "200 OK")
         self.assertEqual(len(self.matomo.tracked), 1)
+
+    def test_refuses_requests_through_varnish(self):
+        """The VCL only blocks @@matomoaitracker, not every way to write it."""
+        for name in (
+            "@@matomoaitracker",
+            "matomoaitracker",
+            "++view++matomoaitracker",
+            "%40%40matomoaitracker",
+            "m%61tomoaitracker",
+        ):
+            with self.subTest(name=name):
+                browser = self.post(
+                    "shipper:shipper-secret", name, headers=[("X-Varnish", "32770")]
+                )
+
+                self.assertEqual(browser.headers["Status"], "404 Not Found")
+
+        self.assertEqual(self.matomo.bulk_requests, [])
+
+    def test_refuses_content_types_of_cross_site_forms(self):
+        """A browser sends these to another site without asking it first."""
+        for content_type in (
+            "text/plain",
+            "text/plain; application/json",
+            "application/x-www-form-urlencoded",
+        ):
+            with self.subTest(content_type=content_type):
+                browser = self.post("shipper:shipper-secret", content_type=content_type)
+
+                self.assertEqual(browser.headers["Status"][:3], "415")
+
+        self.assertEqual(self.matomo.bulk_requests, [])
+
+    def test_content_type_with_charset(self):
+        browser = self.post(
+            "shipper:shipper-secret", content_type="application/json; charset=utf-8"
+        )
+
+        self.assertEqual(browser.headers["Status"], "200 OK")
 
     def test_anonymous_and_members_may_not_submit(self):
         for credentials in (None, "member:member-secret", "shipper:wrong"):

@@ -1,0 +1,1 @@
+The client IP in Matomo can no longer be forged with an `X-Forwarded-For` header: the shipper tracks the last address that is not private. List proxies with a public address in the new setting `MATOMO_AI_TRUSTED_PROXIES`.

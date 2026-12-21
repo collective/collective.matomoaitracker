@@ -21,6 +21,8 @@ Only uses the Python standard library, so it can run on the Varnish host.
 
 from argparse import ArgumentParser
 from base64 import b64encode
+from ipaddress import ip_address
+from ipaddress import ip_network
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.error import URLError
@@ -42,11 +44,48 @@ logger = logging.getLogger("matomo_ai_shipper")
 PERMANENT_FAILURES = frozenset((400, 405, 413, 422))
 
 
-def to_event(line, scheme="https"):
+def parse_networks(value):
+    """Parse comma separated IP addresses and networks."""
+    return tuple(ip_network(item.strip()) for item in value.split(",") if item.strip())
+
+
+# Proxies in front of Varnish mostly have a private address.  Varnish itself
+# says 0.0.0.0 for a proxy that connects through a Unix socket.
+PRIVATE_NETWORKS = parse_networks(
+    "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 0.0.0.0,"
+    " fc00::/7, fe80::/10, ::1"
+)
+
+
+def client_address(forwarded_for, client_ip, trusted_proxies=()):
+    """Return the address of the client, or None.
+
+    Every proxy adds the address it received the request from at the end of
+    X-Forwarded-For, and `client_ip` is the one Varnish received it from.  What
+    the client sent itself comes before those, and can be anything.  So go back
+    from the end, to the first address that is not one of a proxy.
+    """
+    client = None
+    for value in (client_ip, *reversed(forwarded_for.split(","))):
+        try:
+            address = ip_address(value.strip())
+        except ValueError:
+            break
+        address = getattr(address, "ipv4_mapped", None) or address
+        client = str(address)
+        if not any(
+            address in network for network in (*PRIVATE_NETWORKS, *trusted_proxies)
+        ):
+            break
+    return client
+
+
+def to_event(line, scheme="https", trusted_proxies=()):
     """Convert a varnishncsa JSON line to an event for the Plone view.
 
     `scheme` is the scheme of the public URL: Varnish only sees http when TLS
-    ends in front of it.
+    ends in front of it.  `trusted_proxies` are the networks of proxies with a
+    public address, see `client_address`.
 
     Returns None for lines that cannot be used.
     """
@@ -65,15 +104,14 @@ def to_event(line, scheme="https"):
     if timestamp is None:
         return None
 
-    # Varnish appends the address it received the request from to
-    # X-Forwarded-For, so the first address is the original client.
-    forwarded_for = data.get("forwarded_for", "").split(",")[0].strip()
     duration_us = to_int(data.get("duration_us"))
     event = {
         "time": timestamp,
         "url": f"{scheme}://{host}{path}",
         "user_agent": data.get("user_agent", ""),
-        "ip": forwarded_for or data.get("client_ip") or None,
+        "ip": client_address(
+            data.get("forwarded_for", ""), data.get("client_ip", ""), trusted_proxies
+        ),
         "referrer": data.get("referrer") or None,
         "status": to_int(data.get("status")),
         "bytes": to_int(data.get("bytes")),
@@ -282,6 +320,7 @@ class Shipper:
         flush_interval=5.0,
         max_backoff=300.0,
         scheme="https",
+        trusted_proxies=(),
     ):
         self.reader = reader
         self.state = state
@@ -290,6 +329,7 @@ class Shipper:
         self.flush_interval = flush_interval
         self.max_backoff = max_backoff
         self.scheme = scheme
+        self.trusted_proxies = trusted_proxies
         self.stopping = threading.Event()
 
     def stop(self, *args):
@@ -320,7 +360,9 @@ class Shipper:
         """Send lines until they are accepted, return False when stopping."""
         events = []
         for line in lines:
-            event = to_event(line.decode("utf-8", "replace"), self.scheme)
+            event = to_event(
+                line.decode("utf-8", "replace"), self.scheme, self.trusted_proxies
+            )
             if event is None:
                 logger.warning("Skipping unreadable log line: %r", line[:200])
             else:
@@ -403,6 +445,13 @@ def main(argv=None):
         help="scheme of the public URLs (MATOMO_AI_SCHEME), default https",
     )
     parser.add_argument(
+        "--trusted-proxies",
+        type=parse_networks,
+        default=environ.get("MATOMO_AI_TRUSTED_PROXIES", ""),
+        help="comma separated addresses or networks of proxies in front of Varnish "
+        "with a public address (MATOMO_AI_TRUSTED_PROXIES)",
+    )
+    parser.add_argument(
         "--verbose",
         action="store_true",
         default=environ.get("MATOMO_AI_VERBOSE", "").lower() in ("1", "true", "yes"),
@@ -432,6 +481,7 @@ def main(argv=None):
         flush_interval=args.flush_interval,
         max_backoff=args.max_backoff,
         scheme=args.scheme,
+        trusted_proxies=args.trusted_proxies,
     )
     signal.signal(signal.SIGTERM, shipper.stop)
     signal.signal(signal.SIGINT, shipper.stop)
