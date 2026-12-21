@@ -1,6 +1,6 @@
 # collective.matomoaitracker
 
-[![CI](https://github.com/collective/collective-matomoaitracker/actions/workflows/main.yml/badge.svg)](https://github.com/collective/collective-matomoaitracker/actions/workflows/main.yml)
+[![CI](https://github.com/collective/collective.matomoaitracker/actions/workflows/main.yml/badge.svg)](https://github.com/collective/collective.matomoaitracker/actions/workflows/main.yml)
 
 A Plone addon for server-side tracking of AI chatbot requests in Matomo.
 
@@ -25,8 +25,8 @@ A Plone addon for server-side tracking of AI chatbot requests in Matomo.
 Clone the repository and install the addon development environment:
 
 ```shell
-git clone git@github.com:collective/collective-matomoaitracker.git
-cd collective-matomoaitracker
+git clone git@github.com:collective/collective.matomoaitracker.git
+cd collective.matomoaitracker
 make install
 ```
 
@@ -224,13 +224,13 @@ services:
       - varnish-workdir:/var/lib/varnish/varnishd
 
   varnishncsa:
-    image: ghcr.io/collective/matomoaitracker-varnishncsa:1.0.0-varnish9.1
+    image: ghcr.io/collective/matomoaitracker-varnishncsa:1.1.0-varnish9.1
     volumes:
       - varnish-workdir:/var/lib/varnish/varnishd
       - ai-bot-log:/var/log/varnish
 
   matomo-ai-shipper:
-    image: ghcr.io/collective/matomoaitracker-shipper:1.0.0
+    image: ghcr.io/collective/matomoaitracker-shipper:1.1.0
     environment:
       # Directly to Plone, not through Varnish, which blocks @@matomoaitracker.
       MATOMO_AI_PLONE_URL: http://backend:8080/Plone

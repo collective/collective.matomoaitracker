@@ -183,10 +183,6 @@ test: $(VENV_FOLDER) ## run tests
 test-coverage: $(VENV_FOLDER) ## run tests with coverage
 	@$(BIN_FOLDER)/pytest --cov=collective.matomoaitracker --cov-report term-missing
 
-## Add bobtemplates features (check bobtemplates.plone's documentation to get the list of available features)
-add: $(VENV_FOLDER)
-	@uvx plonecli add $(filter-out $@,$(MAKECMDGOALS))
-
 .PHONY: release
 release: $(VENV_FOLDER) ## Create a release
 	@echo "$(GREEN)==> Create a release$(RESET)"
