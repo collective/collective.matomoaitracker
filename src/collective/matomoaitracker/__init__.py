@@ -5,7 +5,7 @@ from zope.i18nmessageid import MessageFactory
 import logging
 
 
-__version__ = "1.1.1.dev0"
+__version__ = "1.2.0.dev0"
 
 PACKAGE_NAME = "collective.matomoaitracker"
 
