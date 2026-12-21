@@ -170,7 +170,9 @@ class MatomoAIChatbotTrackingView(BrowserView):
     - 200 when Matomo accepted the batch; events that are not tracked (no
       known AI bot, invalid data, rejected by Matomo) are counted in the
       response, they are not worth retrying.
-    - 400 or 413 when the body is invalid, retrying does not help.
+    - 400, 413 or 415 when the body is invalid, retrying does not help.
+    - 404 when the request came through Varnish: the shipper calls Plone
+      directly.
     - 502 when Matomo could not be reached or refused the batch, and 503
       when the add-on is not configured: the shipper retries later.
     """
@@ -178,9 +180,10 @@ class MatomoAIChatbotTrackingView(BrowserView):
     def __call__(self):
         response = self.request.response
         response.setHeader("Cache-Control", "no-store, private")
-        if self.request.method != "POST":
-            response.setHeader("Allow", "POST")
-            return self.reply(405, {"error": "POST required"})
+        refusal = self.refusal()
+        if refusal:
+            status, error = refusal
+            return self.reply(status, {"error": error})
 
         try:
             payload = loads(self.request.get("BODY") or b"")
@@ -232,6 +235,22 @@ class MatomoAIChatbotTrackingView(BrowserView):
                 "skipped": skipped,
             },
         )
+
+    def refusal(self):
+        """Return the status and error for a request not from the shipper."""
+        if self.request.getHeader("X-Varnish"):
+            # Varnish adds this header to every request.  The VCL also blocks
+            # this view, but not every URL that Zope finds it with.
+            return 404, "Not available through Varnish"
+        if self.request.method != "POST":
+            self.request.response.setHeader("Allow", "POST")
+            return 405, "POST required"
+        content_type = self.request.getHeader("Content-Type") or ""
+        if content_type.split(";")[0].strip().lower() != "application/json":
+            # Other sites cannot make a browser send JSON (CSRF), only the
+            # content types of forms.
+            return 415, "Expected application/json"
+        return None
 
     def reply(self, status, payload):
         self.request.response.setStatus(status)

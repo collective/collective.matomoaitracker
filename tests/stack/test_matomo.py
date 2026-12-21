@@ -38,7 +38,7 @@ def test_crawler_visits_from_cloud_networks(stack):
     stack.get(
         marker,
         user_agent="Claude-User/1.0",
-        # The shipper sends the first X-Forwarded-For address as client IP.
+        # Nearest to the proxies, which have private addresses: the client IP.
         headers={"X-Forwarded-For": CLOUD_IP},
     )
 

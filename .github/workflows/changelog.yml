@@ -22,13 +22,13 @@ jobs:
     needs:
       - config
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Fetch all history
           fetch-depth: '0'
 
       - name: Setup uv
-        uses: plone/meta/.github/actions/setup_uv@2.x
+        uses: plone/meta/.github/actions/setup_uv@a4d479201c603051d05ea1db778f4515a4704a55 # 2.x
         with:
           python-version: ${{ needs.config.outputs.python-version }}
           working-directory: '.'

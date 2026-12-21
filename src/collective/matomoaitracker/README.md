@@ -180,8 +180,9 @@ sub vcl_backend_fetch {
 }
 ```
 
-`matomoaitracker_recv` also blocks `@@matomoaitracker` from the outside: the shipper
-calls Plone directly. Use the file of the same release as the add-on: its bot lists
+`matomoaitracker_recv` also blocks `@@matomoaitracker` from the outside, and the view
+itself refuses every request that came through Varnish (with an `X-Varnish` header): the
+shipper calls Plone directly. Use the file of the same release as the add-on: its bot lists
 match the add-on's.
 
 With [plone-varnish](https://github.com/zestsoftware/plone-varnish) you need no copy:
@@ -204,7 +205,8 @@ services to its stack:
 - `ghcr.io/collective/matomoaitracker-varnishncsa:<release>-varnish<X.Y>`: varnishncsa
   with [`ai-bots.format`](../../../varnishncsa/ai-bots.format). It waits for Varnish,
   and renames `ai-bots.log` to `ai-bots.log.1` once a day (`ROTATE_INTERVAL` in
-  seconds, `0` for never). It reads Varnish's shared memory log, so it needs the same
+  seconds, `0` for never), or earlier when it is larger than 100 MB (`ROTATE_SIZE` in
+  bytes, `0` for no limit), so a flood of requests cannot fill the disk. It reads Varnish's shared memory log, so it needs the same
   Varnish version as varnishd, and its working directory. For another Varnish version,
   build it from the release:
   `docker build --build-arg VARNISH_VERSION=<X.Y> https://github.com/collective/collective.matomoaitracker.git#<release>:varnishncsa`.
@@ -256,9 +258,27 @@ Shipper settings: `MATOMO_AI_PLONE_URL`, `MATOMO_AI_USERNAME`, `MATOMO_AI_PASSWO
 public URLs that are tracked, `https` by default. Varnish only sees `http` when TLS ends
 in front of it, so the shipper does not take the scheme from the request.
 
+The client IP in Matomo is the last address in `X-Forwarded-For` that is not private:
+what comes before it was sent by the client and can be forged. When a proxy in front of
+Varnish has a public address, like a CDN or a load balancer, its address is tracked
+instead: list the addresses or networks of such proxies in `MATOMO_AI_TRUSTED_PROXIES`,
+separated by commas.
+
 A complete stack with [plone-varnish](https://github.com/zestsoftware/plone-varnish)'s
 shared Plone rules, Traefik, Plone, varnishncsa, the shipper and a fake Matomo is in
 [`examples/plone-varnish/`](../../../examples/plone-varnish/).
+
+The images of releases after 1.1.0 are signed. Check that an image was built from the tag
+of its release, by this repository, with the [GitHub CLI](https://cli.github.com/):
+
+```shell
+gh attestation verify oci://ghcr.io/collective/matomoaitracker-shipper:<release> \
+  --repo collective/collective.matomoaitracker \
+  --signer-workflow collective/collective.matomoaitracker/.github/workflows/docker.yml \
+  --source-ref refs/tags/<release>
+```
+
+Keep `--source-ref`: without it, an image built from any branch passes as well.
 
 ## Without Docker 🖥️
 
@@ -273,6 +293,11 @@ cp varnishncsa/matomo-ai.logrotate /etc/logrotate.d/matomo-ai
 install -m 755 shipper/matomo_ai_shipper.py /usr/local/bin/matomo-ai-shipper
 install -d -m 700 /etc/matomo-ai-shipper   # put the service user's password in ./password
 systemctl enable --now matomo-ai-varnishncsa matomo-ai-shipper
+
+# Run logrotate every hour, so it sees in time that the log is too large
+install -d /etc/systemd/system/logrotate.timer.d
+printf '[Timer]\nOnCalendar=\nOnCalendar=hourly\nAccuracySec=1m\n' > /etc/systemd/system/logrotate.timer.d/hourly.conf
+systemctl daemon-reload && systemctl restart logrotate.timer
 ```
 
 ## Development 🛠️
