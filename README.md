@@ -1,23 +1,18 @@
 <div align="center">
     <h1 align="center">collective.matomoaitracker</h1>
 </div>
-<div align="center">
-[![PyPI](https://img.shields.io/pypi/v/collective.matomoaitracker)](https://pypi.org/project/collective.matomoaitracker/)
-[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/collective.matomoaitracker)](https://pypi.org/project/collective.matomoaitracker/)
-[![PyPI - Wheel](https://img.shields.io/pypi/wheel/collective.matomoaitracker)](https://pypi.org/project/collective.matomoaitracker/)
-[![PyPI - License](https://img.shields.io/pypi/l/collective.matomoaitracker)](https://pypi.org/project/collective.matomoaitracker/)
-[![PyPI - Status](https://img.shields.io/pypi/status/collective.matomoaitracker)](https://pypi.org/project/collective.matomoaitracker/)
-
-
-[![PyPI - Plone Versions](https://img.shields.io/pypi/frameworkversions/plone/collective.matomoaitracker)](https://pypi.org/project/collective.matomoaitracker/)
-
-[![CI](https://github.com/collective/collective.matomoaitracker/actions/workflows/main.yml/badge.svg)](https://github.com/collective/collective.matomoaitracker/actions/workflows/main.yml)
-![Code Style](https://img.shields.io/badge/Code%20Style-Black-000000)
-
-[![GitHub contributors](https://img.shields.io/github/contributors/collective/collective.matomoaitracker)](https://github.com/collective/collective.matomoaitracker)
-[![GitHub Repo stars](https://img.shields.io/github/stars/collective/collective.matomoaitracker?style=social)](https://github.com/collective/collective.matomoaitracker)
-
-</div>
+<p align="center">
+  <a href="https://pypi.org/project/collective.matomoaitracker/"><img src="https://img.shields.io/pypi/v/collective.matomoaitracker" alt="PyPI"></a>
+  <a href="https://pypi.org/project/collective.matomoaitracker/"><img src="https://img.shields.io/pypi/pyversions/collective.matomoaitracker" alt="PyPI - Python Version"></a>
+  <a href="https://pypi.org/project/collective.matomoaitracker/"><img src="https://img.shields.io/pypi/frameworkversions/plone/collective.matomoaitracker" alt="PyPI - Plone Versions"></a>
+  <a href="https://pypi.org/project/collective.matomoaitracker/"><img src="https://img.shields.io/pypi/wheel/collective.matomoaitracker" alt="PyPI - Wheel"></a>
+  <a href="https://pypi.org/project/collective.matomoaitracker/"><img src="https://img.shields.io/pypi/l/collective.matomoaitracker" alt="PyPI - License"></a>
+  <a href="https://pypi.org/project/collective.matomoaitracker/"><img src="https://img.shields.io/pypi/status/collective.matomoaitracker" alt="PyPI - Status"></a>
+  <a href="https://github.com/collective/collective.matomoaitracker/actions/workflows/main.yml"><img src="https://github.com/collective/collective.matomoaitracker/actions/workflows/main.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
+  <a href="https://github.com/collective/collective.matomoaitracker/graphs/contributors"><img src="https://img.shields.io/github/contributors/collective/collective.matomoaitracker" alt="GitHub contributors"></a>
+  <a href="https://github.com/collective/collective.matomoaitracker"><img src="https://img.shields.io/github/stars/collective/collective.matomoaitracker?style=social" alt="GitHub Repo stars"></a>
+</p>
 
 A addon for Plone which allow you to track requests from AI Chatbots to the server in Matomo.
 

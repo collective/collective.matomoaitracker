@@ -1,0 +1,73 @@
+name: rebuild
+
+# The official python and varnish images are rebuilt for their own updates and
+# those of Debian.  When the base image of one of the images of the latest final
+# release changed, this runs docker.yml for the tag of that release, which tests
+# and pushes them again under the same tags.  Sites that pin a digest get the
+# update from Renovate or Dependabot.
+#
+# To rebuild without a changed base image, run docker.yml for the tag by hand:
+#
+#   gh workflow run docker.yml --ref <release>
+
+on:
+  schedule:
+    - cron: "11 23 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rebuild:
+    name: "Base images of the latest release"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rebuild the images when a base image changed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release="$(git tag --sort=-v:refname | grep -xE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
+          registry=ghcr.io/collective
+
+          # The layers of each platform, as their uncompressed digests.
+          layers() {
+            docker buildx imagetools inspect "$1" --format '{{json .Image}}' \
+              | jq -c 'map_values(.rootfs.diff_ids)'
+          }
+
+          changed=false
+          # Every platform of an image starts with the layers of its base image.
+          check() {
+            local image_layers base_layers current
+            image_layers="$(layers "$1")"
+            base_layers="$(layers "$2")"
+            current="$(jq -n --argjson image "$image_layers" --argjson base "$base_layers" \
+              '$image | to_entries | all($base[.key] as $b | $b != null and .value[:($b | length)] == $b)')"
+            if [ "$current" = true ]; then
+              echo "$1 is built on the current $2."
+            else
+              echo "$1 is not built on the current $2."
+              changed=true
+            fi
+          }
+
+          python="$(git show "$release:shipper/Dockerfile" | sed -n 's/^FROM //p')"
+          check "$registry/matomoaitracker-shipper:$release" "$python"
+
+          # The Varnish versions that the release publishes varnishncsa for.
+          versions="$(git show "$release:.github/workflows/docker.yml" \
+            | sed -n 's/.*VARNISH_VERSION=\([0-9.]*\).*/\1/p')"
+          for version in $versions; do
+            check "$registry/matomoaitracker-varnishncsa:$release-varnish$version" "varnish:$version"
+          done
+
+          if [ "$changed" = true ]; then
+            gh workflow run docker.yml --ref "$release"
+          fi

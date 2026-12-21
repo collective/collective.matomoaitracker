@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG PLONE_VERSION=6.2.3
+ARG PLONE_VERSION=6.2.4
 FROM plone/plone-backend:${PLONE_VERSION}
 
 ARG PLONE_VERSION
