@@ -9,6 +9,38 @@
 
 <!-- towncrier release notes start -->
 
+## 1.2.0 (2026-12-21)
+
+
+### Feature
+
+- The published images of the latest release are rebuilt under the same tags when their Python or Varnish base image is updated. [#15](https://github.com/collective/collective.matomoaitracker/issues/15)
+- The published images are signed, so sites can check that they were built from the tag of the release, see the README. 
+
+
+### Bugfix
+
+- The client IP in Matomo can no longer be forged with an `X-Forwarded-For` header: the shipper tracks the last address that is not private. List proxies with a public address in the new setting `MATOMO_AI_TRUSTED_PROXIES`. 
+- The varnishncsa image also rotates its log when it is larger than 100 MB (`ROTATE_SIZE`), so a flood of requests cannot fill the disk. For logrotate, run it every hour, see the README. 
+- `@@matomoaitracker` refuses requests that came through Varnish, with any spelling of its URL, and requests that are not `application/json`. 
+
+
+### Internal
+
+- Update docker/login-action, used to publish the images, to 4.8.0. [#14](https://github.com/collective/collective.matomoaitracker/issues/14)
+- Drop the unused dependencies `z3c.jbot` and `plone.classicui`, and develop and test with Plone 6.2.4. [#16](https://github.com/collective/collective.matomoaitracker/issues/16)
+- Renovate instead of Dependabot: updates of the Docker images, the Plone version and the GitHub Actions. [#18](https://github.com/collective/collective.matomoaitracker/issues/18)
+- GitHub Actions pinned to commits, and with a read-only token except for publishing the images. 
+- PyPI classifier Development Status is now Production/Stable. 
+- Remove `make add` and `bobtemplate.cfg`: they are for plonecli, this package is made with Cookieplone. 
+
+
+### Documentation
+
+- README badges in one centred row on GitHub and PyPI; Ruff badge instead of Black. 
+- README of the add-on: the images of 1.1.0 in the Compose example, and the right repository name in the links. 
+- README: a quickstart with the bare minimum, why and how to use a second Matomo site for all AI bots, and Cookieplone instead of plonecli. 
+
 ## 1.1.0 (2026-12-04)
 
 
