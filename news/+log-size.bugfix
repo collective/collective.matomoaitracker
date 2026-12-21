@@ -1,0 +1,1 @@
+The varnishncsa image also rotates its log when it is larger than 100 MB (`ROTATE_SIZE`), so a flood of requests cannot fill the disk. For logrotate, run it every hour, see the README.

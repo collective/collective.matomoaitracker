@@ -7,6 +7,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   stack-test:
     name: "Stack: ${{ matrix.matomo && format('Matomo {0}', matrix.matomo) || 'fake Matomo' }}"
@@ -20,8 +23,8 @@ jobs:
       # Like the Makefile, also for the docker compose commands below.
       COMPOSE_FILE: ${{ matrix.matomo && 'docker-compose.yml:docker-compose.matomo.yml' || 'docker-compose.yml' }}
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install, and build the stack
         run: make install
       - name: Start the stack

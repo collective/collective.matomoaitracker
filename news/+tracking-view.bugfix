@@ -1,0 +1,1 @@
+`@@matomoaitracker` refuses requests that came through Varnish, with any spelling of its URL, and requests that are not `application/json`.

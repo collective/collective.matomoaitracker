@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
 
   config:
@@ -14,7 +17,7 @@ jobs:
     name: "Backend: Lint"
     needs:
       - config
-    uses: plone/meta/.github/workflows/backend-lint.yml@2.x
+    uses: plone/meta/.github/workflows/backend-lint.yml@a4d479201c603051d05ea1db778f4515a4704a55 # 2.x
     with:
       python-version: ${{ needs.config.outputs.python-version }}
       plone-version: ${{ needs.config.outputs.plone-version }}
@@ -23,7 +26,7 @@ jobs:
     name: "Backend: Test"
     needs:
       - config
-    uses: plone/meta/.github/workflows/backend-pytest.yml@2.x
+    uses: plone/meta/.github/workflows/backend-pytest.yml@a4d479201c603051d05ea1db778f4515a4704a55 # 2.x
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +44,7 @@ jobs:
 
   coverage:
     name: "Backend: Test Coverage"
-    uses: plone/meta/.github/workflows/backend-pytest-coverage.yml@2.x
+    uses: plone/meta/.github/workflows/backend-pytest-coverage.yml@a4d479201c603051d05ea1db778f4515a4704a55 # 2.x
     needs:
       - config
     with:

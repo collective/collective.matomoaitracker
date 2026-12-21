@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Updates of the Docker images, the Plone version and the GitHub Actions. The Python packages are not updated by Renovate: their versions come from the constraints of the Plone release.",
-  "extends": ["config:recommended", "schedule:weekly"],
+  "extends": ["config:recommended", "schedule:weekly", "helpers:pinGitHubActionDigests"],
   "timezone": "Europe/Amsterdam",
   "enabledManagers": ["dockerfile", "docker-compose", "github-actions", "custom.regex"],
   "prBodyNotes": [

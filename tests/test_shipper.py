@@ -2,6 +2,7 @@ from http.server import BaseHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 from shipper.matomo_ai_shipper import LogReader
 from shipper.matomo_ai_shipper import main
+from shipper.matomo_ai_shipper import parse_networks
 from shipper.matomo_ai_shipper import PloneClient
 from shipper.matomo_ai_shipper import Shipper
 from shipper.matomo_ai_shipper import State
@@ -48,6 +49,39 @@ class TestToEvent:
             "cache": "hit",
             "content_type": "application/pdf",
         }
+
+    @pytest.mark.parametrize(
+        "forwarded_for, client_ip, trusted, expected",
+        [
+            # What the client sent itself is on the left.
+            ("6.6.6.6, 203.0.113.7", "10.0.0.2", "", "203.0.113.7"),
+            ("6.6.6.6, 203.0.113.7, 10.0.0.1", "10.0.0.2", "", "203.0.113.7"),
+            ("6.6.6.6", "203.0.113.7", "", "203.0.113.7"),
+            ("6.6.6.6, 2001:db8::7", "fd00::2", "", "2001:db8::7"),
+            ("6.6.6.6, 203.0.113.7", "::ffff:10.0.0.2", "", "203.0.113.7"),
+            # A proxy with a public address.
+            ("203.0.113.7, 198.51.100.1", "10.0.0.2", "", "198.51.100.1"),
+            (
+                "6.6.6.6, 203.0.113.7, 198.51.100.1",
+                "10.0.0.2",
+                "198.51.100.0/24",
+                "203.0.113.7",
+            ),
+            # A client in the private network.
+            ("10.0.0.9, 10.0.0.1", "10.0.0.2", "", "10.0.0.9"),
+            # Not an address: only a client sends that.
+            ("6.6.6.6, unknown, 10.0.0.1", "10.0.0.2", "", "10.0.0.1"),
+            ("", "", "", None),
+        ],
+    )
+    def test_client_ip(self, forwarded_for, client_ip, trusted, expected):
+        event = to_event(
+            log_line(forwarded_for=forwarded_for, client_ip=client_ip),
+            trusted_proxies=parse_networks(trusted),
+        )
+
+        assert event is not None
+        assert event.get("ip") == expected
 
     def test_missing_headers(self):
         event = to_event(
@@ -383,6 +417,22 @@ class TestMain:
         shipper = started[0]
         assert shipper.batch_size == 100
         assert shipper.scheme == "https"
+        assert shipper.trusted_proxies == ()
+
+    def test_trusted_proxies(self, started, monkeypatch):
+        monkeypatch.setenv("MATOMO_AI_TRUSTED_PROXIES", "198.51.100.1, 2001:db8::/32")
+
+        assert main([]) == 0
+
+        assert started[0].trusted_proxies == parse_networks(
+            "198.51.100.1,2001:db8::/32"
+        )
+
+    def test_invalid_trusted_proxies(self, started, monkeypatch):
+        monkeypatch.setenv("MATOMO_AI_TRUSTED_PROXIES", "proxy.example.org")
+
+        with pytest.raises(SystemExit):
+            main([])
 
     def test_options_override_the_environment(self, started, monkeypatch):
         monkeypatch.setenv("MATOMO_AI_SCHEME", "http")
