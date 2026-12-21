@@ -6,6 +6,7 @@ name: docker
 #   ghcr.io/collective/matomoaitracker-varnishncsa:<release>-varnish<X.Y>
 #
 # Pushed for tags only; on other pushes they are built as a check.
+# rebuild.yml runs this again for the latest release when a base image changed.
 # varnishncsa must have the same Varnish version as varnishd: add a version to
 # both matrices to publish it.
 
